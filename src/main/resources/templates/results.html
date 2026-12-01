@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  ResultsPage (Browse Recommendations). Route: GET /results
+  Data this page uses:
+    games         List of Game objects, ALREADY SORTED from least likely to most
+                  likely to be played. Each Game needs:
+                    getAppId()         int or String   Steam App ID (used for the store link)
+                    getName()          String          game title
+                    getMatchPercent()  int 0-100       how likely the user is to play it
+                    getTags()          List of String  (optional) a few of the game's tags
+    message       String (optional)   shown instead of the list, e.g.
+                  "We couldn't generate recommendations." (minimal guarantee of the use case)
+                  or "No games match these filters."
+    source        String (optional)   "steam" or "quiz"; shows a note about accuracy
+    indie, singleplayer, coop
+                  boolean (optional)  true if that filter is switched on, so the
+                  checkbox stays ticked after the page reloads
+  The filter form sends GET /results?indie=on&singleplayer=on&coop=on (only the
+  ticked boxes are sent). In Java: ctx.queryParam("indie") is "on" or null.
+*/-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your recommendations | LarpAnnihilator</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <a class="logo" href="/">LarpAnnihilator</a>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/quiz">Quiz</a>
+        <a href="/results" class="active">Results</a>
+        <a href="/path">Path</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <h1>Games you'd never pick</h1>
+    <p class="lead">
+        Sorted from <strong>least</strong> to most likely for you. The top of the list
+        is the furthest from your usual taste.
+    </p>
+
+    <!-- Accuracy note, depending on where the profile came from -->
+    <p class="small muted" th:if="${source == 'steam'}">
+        Based on your Steam library.
+    </p>
+    <p class="small muted" th:if="${source == 'quiz'}">
+        Based on your quiz answers. Signing in with Steam gives more accurate results.
+    </p>
+
+    <!-- Filters (Indie, Singleplayer, Co-op). Submitting reloads this page with the
+         ticked filters in the address. -->
+    <form method="get" action="/results" class="filters">
+        <span class="filters-label">Only show:</span>
+        <label><input type="checkbox" name="indie" th:checked="${indie}"> Indie</label>
+        <label><input type="checkbox" name="singleplayer" th:checked="${singleplayer}"> Singleplayer</label>
+        <label><input type="checkbox" name="coop" th:checked="${coop}"> Co-op</label>
+        <button type="submit" class="button button-small">Apply</button>
+        <a class="button button-small button-quiet" href="/results">Clear</a>
+    </form>
+
+    <!-- Message instead of results (cannot generate, or nothing matches the filters) -->
+    <p class="notice" th:if="${message != null}" th:text="${message}">
+        We couldn't generate recommendations.
+    </p>
+
+    <!-- No message but also no games -->
+    <p class="notice" th:if="${message == null and (games == null or games.isEmpty())}">
+        No recommendations yet. <a href="/">Sign in with Steam</a> or
+        <a href="/quiz">take the quiz</a> first.
+    </p>
+
+    <ol class="game-list" th:if="${message == null and games != null and !games.isEmpty()}">
+        <li class="card game" th:each="game, stat : ${games}">
+            <span class="rank" th:text="${stat.count}">1</span>
+
+            <div class="game-info">
+                <h2 class="game-name" th:text="${game.name}">Game name</h2>
+
+                <ul class="tags" th:if="${game.tags != null and !game.tags.isEmpty()}">
+                    <li class="tag" th:each="tag : ${game.tags}" th:text="${tag}">Tag</li>
+                </ul>
+            </div>
+
+            <div class="game-side">
+                <span class="match" th:text="${game.matchPercent} + '% match'">12% match</span>
+                <a class="button button-small"
+                   th:href="${'https://store.steampowered.com/app/' + game.appId}"
+                   target="_blank" rel="noopener">View on Steam</a>
+            </div>
+        </li>
+    </ol>
+
+    <p class="next-step" th:if="${message == null and games != null and !games.isEmpty()}">
+        Not sure where to start? <a href="/path">See a suggested path</a> that eases you
+        from your comfort zone toward the top of this list.
+    </p>
+
+</main>
+
+<footer class="site-footer">
+    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
+</footer>
+
+</body>
+</html>

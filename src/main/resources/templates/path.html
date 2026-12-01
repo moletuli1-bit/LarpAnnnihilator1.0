@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  PathPage (Shortest Path). Route: GET /path
+  A suggested order of games, starting close to what the user already likes and
+  stepping out toward the least familiar kinds of game.
+  Data this page uses:
+    steps     List of PathStep objects, in order (first step = closest to the user's
+              taste). Each PathStep needs:
+                getClusterName()  String   the tag cluster this step belongs to
+                getGame()         Game     the game to try (same Game class as the
+                                           results page: getAppId(), getName())
+                getReason()       String   (optional) one line on why this step comes next
+    message   String (optional)   shown instead of the path, e.g.
+              "We couldn't build a path yet."
+*/-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your path | LarpAnnihilator</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <a class="logo" href="/">LarpAnnihilator</a>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/quiz">Quiz</a>
+        <a href="/results">Results</a>
+        <a href="/path" class="active">Path</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <h1>Your path outward</h1>
+    <p class="lead">
+        A step-by-step route from games like the ones you play toward the ones
+        you'd never pick. Try them in order.
+    </p>
+
+    <p class="notice" th:if="${message != null}" th:text="${message}">
+        We couldn't build a path yet.
+    </p>
+
+    <p class="notice" th:if="${message == null and (steps == null or steps.isEmpty())}">
+        No path yet. <a href="/">Sign in with Steam</a> or
+        <a href="/quiz">take the quiz</a> first.
+    </p>
+
+    <ol class="path" th:if="${message == null and steps != null and !steps.isEmpty()}">
+        <li class="path-step" th:each="step, stat : ${steps}">
+            <span class="step-marker" th:text="${stat.count}">1</span>
+            <div class="card step-body">
+                <p class="step-cluster" th:text="${step.clusterName}">Cluster name</p>
+                <h2 class="game-name" th:text="${step.game.name}">Game name</h2>
+                <p class="small muted" th:if="${step.reason != null}" th:text="${step.reason}">
+                    Why this step comes next.
+                </p>
+                <a class="button button-small"
+                   th:href="${'https://store.steampowered.com/app/' + step.game.appId}"
+                   target="_blank" rel="noopener">View on Steam</a>
+            </div>
+        </li>
+    </ol>
+
+    <p class="next-step">
+        <a href="/results">Back to all recommendations</a>
+    </p>
+
+</main>
+
+<footer class="site-footer">
+    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  AccountPage: the start page. Route: GET /
+  Data this page can use (all optional):
+    error   String   A message to show, e.g. "Your Steam profile is private, so we
+                     couldn't read your library. Try the quiz instead."
+                     (This is the "offer the quiz" branch of the Login use case.)
+  Links/forms on this page go to:
+    GET /login/steam   starts the Steam login (route you write later)
+    GET /quiz          the quiz page
+  Notes in this block are Thymeleaf comments: they never reach the browser.
+*/-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LarpAnnihilator: Stop larping video games. Expand your taste</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <a class="logo" href="/">LarpAnnihilator</a>
+    <nav>
+        <a href="/" class="active">Home</a>
+        <a href="/quiz">Quiz</a>
+        <a href="/results">Results</a>
+        <a href="/path">Path</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+        <h1>Play something you'd never pick.</h1>
+        <p class="lead">
+            LarpAnnihilator looks at the games you already like, then recommends the ones
+            you're <strong>least</strong> likely to try, so you can stretch your taste.
+        </p>
+    </section>
+
+    <!-- Shown only when the server passes an "error" message -->
+    <p class="notice notice-warning" th:if="${error != null}" th:text="${error}">
+        Error message goes here.
+    </p>
+
+    <section class="choices">
+        <article class="card">
+            <h2>Use your Steam library</h2>
+            <p>
+                Sign in with Steam and we'll read your library and play time.
+                This gives the most accurate recommendations.
+            </p>
+            <p class="small muted">
+                Your Steam profile's game details must be set to public.
+            </p>
+            <a class="button button-primary" href="/login/steam">Sign in with Steam</a>
+        </article>
+
+        <article class="card">
+            <h2>Take the quiz</h2>
+            <p>
+                No Steam account? Answer a few quick questions about what you like
+                to play instead.
+            </p>
+            <p class="small muted">
+                Quiz results are a simpler estimate than Steam data.
+            </p>
+            <a class="button" href="/quiz">Start the quiz</a>
+        </article>
+    </section>
+
+</main>
+
+<footer class="site-footer">
+    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
+</footer>
+
+</body>
+</html>

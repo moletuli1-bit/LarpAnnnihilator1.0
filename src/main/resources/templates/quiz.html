@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  QuizPage. Routes: GET /quiz shows it, POST /quiz receives the answers.
+  Data this page uses:
+    questions   List of Question objects. Each Question needs:
+                  getId()       String or int   unique id, used as the form field name
+                  getText()     String          the question shown to the user
+                  getOptions()  List of Answer-option objects, each with:
+                                  getValue()  String   what gets sent to the server
+                                  getLabel()  String   what the user sees
+    error       String (optional)   e.g. "Please answer every question."
+  When the user clicks Submit, the browser sends a POST to /quiz with one field per
+  question: field name = question id, field value = the chosen option's value.
+  In Java you read each one with ctx.formParam(<question id>).
+*/-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quiz | LarpAnnihilator</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <a class="logo" href="/">LarpAnnihilator</a>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/quiz" class="active">Quiz</a>
+        <a href="/results">Results</a>
+        <a href="/path">Path</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <h1>What do you like to play?</h1>
+    <p class="lead">
+        Pick the answer that fits you best. There are no wrong answers.
+    </p>
+
+    <p class="notice notice-warning" th:if="${error != null}" th:text="${error}">
+        Error message goes here.
+    </p>
+
+    <!-- Shown when the server has no questions to give -->
+    <p class="notice" th:if="${questions == null or questions.isEmpty()}">
+        The quiz isn't available right now. Please try again later.
+    </p>
+
+    <form method="post" action="/quiz" class="quiz"
+          th:unless="${questions == null or questions.isEmpty()}">
+
+        <!-- One block per question. "stat" gives the position: stat.count is 1, 2, 3... -->
+        <fieldset class="card question" th:each="question, stat : ${questions}">
+            <legend>
+                <span class="question-number" th:text="${stat.count}">1</span>
+                <span th:text="${question.text}">Question text</span>
+            </legend>
+
+            <!-- One radio button per answer option. Radios with the same name form a
+                 group, so the user can pick only one answer per question. -->
+            <label class="option" th:each="option : ${question.options}">
+                <input type="radio" required
+                       th:name="${question.id}"
+                       th:value="${option.value}">
+                <span th:text="${option.label}">Answer option</span>
+            </label>
+        </fieldset>
+
+        <div class="actions">
+            <button type="submit" class="button button-primary">See my recommendations</button>
+            <a class="button button-quiet" href="/">Leave the quiz</a>
+        </div>
+    </form>
+
+</main>
+
+<footer class="site-footer">
+    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
+</footer>
+
+</body>
+</html>
