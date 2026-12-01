@@ -1,4 +1,5 @@
 package com.larpannihilator;
+import com.larpannihilator.dataaccess.Database;
 import com.larpannihilator.server.ServiceDispatcher;
 import io.github.cdimascio.dotenv.Dotenv;
 import io.javalin.Javalin;
@@ -8,14 +9,20 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import java.io.IOException;
+import java.sql.SQLException;
 import java.util.Map;
 
 public class App{
-    public static void main(String[] args){
+    public static void main(String[] args) throws SQLException, IOException {
         //loading the environment variables
         Dotenv dotenv = Dotenv.load();
         //serviceDispatcher var
         var sd = new ServiceDispatcher();
+
+        //Initialize db
+        Database db = new Database(dotenv.get("DB_PATH", "data/la.db"));
+        db.initialize();
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {
@@ -25,7 +32,7 @@ public class App{
             config.routes.get("/results", sd::ShowResults);
             config.routes.get("/path", sd::ShowPath);
 
-            //adding static files to config to use css+images+js
+            //adding static files to config to use CSS+images+js
             config.staticFiles.add(staticFiles -> {
                 staticFiles.directory = "/public";
                 staticFiles.location = Location.CLASSPATH;
