@@ -1,5 +1,31 @@
+# Secrets: each person keeps their own .env (copy .env.example)
 .env
-node_modules/
-.netlify/
+
+# Maven build output
+target/
+
+# IntelliJ personal settings
+.idea/
+*.iml
+out/
+
+# Local SQLite database files (rebuilt from the seed/collection job)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# Raw Steam/SteamSpy responses from the collection job (large)
+data/raw/
+
+# Logs
+*.log
+
+# OS files
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Old Netlify setup (folder removed)
+.netlify/
+node_modules/
