@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!-- Project identity: groupId matches the base package (com.quizweb). -->
-    <groupId>com.quizweb</groupId>
-    <artifactId>quizweb</artifactId>
+    <groupId>com.larpannihilator</groupId>
+    <artifactId>larpannihilator</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
-    <name>QuizWeb</name>
+    <name>LarpAnnihilator</name>
     <description>Recommends games you would not usually play.</description>
 
     <properties>
@@ -18,7 +18,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Class with the main method that starts the server (you write it). -->
-        <main.class>com.quizweb.App</main.class>
+        <main.class>com.larpannihilator.App</main.class>
 
         <!-- Library versions in one place. Change a version here only. -->
         <javalin.version>7.3.0</javalin.version>
