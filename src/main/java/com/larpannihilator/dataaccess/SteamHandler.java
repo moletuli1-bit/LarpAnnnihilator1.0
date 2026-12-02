@@ -3,6 +3,8 @@ package com.larpannihilator.dataaccess;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cdimascio.dotenv.Dotenv;
+
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,9 +24,6 @@ public class SteamHandler {
                 + "?key=" + apiKey + "&steamid=" + steamId + "&include_appinfo=true";
         var request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        //400 - invalid steamid
-        //200 - Correctly matched (off by one character as well)
 
         List<String> names = new ArrayList<>();
         JsonNode games = mapper.readTree(response.body()).path("response").path("games");

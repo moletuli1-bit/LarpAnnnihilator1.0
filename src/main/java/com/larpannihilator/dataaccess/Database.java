@@ -24,11 +24,33 @@ public class Database {
         }
         try (Connection conn = connect();
              Statement statement = conn.createStatement()) {
+            //games table
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS games (
                         app_id INTEGER PRIMARY KEY,
                         name   TEXT NOT NULL,
                         type   TEXT NOT NULL DEFAULT 'game'
+                    )
+                    """);
+
+            //tags table
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS tags (
+                        tag_id    INTEGER PRIMARY KEY,
+                        name      TEXT NOT NULL UNIQUE,
+                        category  TEXT,
+                        role      TEXT
+                    )
+                    """);
+
+            //game-tag relationship table
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS game_tags (
+                        app_id INTEGER NOT NULL REFERENCES games(app_id),
+                        tag_id INTEGER NOT NULL REFERENCES tags(tag_id),
+                        votes  INTEGER NOT NULL,
+                        rank   INTEGER NOT NULL,
+                        PRIMARY KEY (app_id, tag_id)
                     )
                     """);
         }
