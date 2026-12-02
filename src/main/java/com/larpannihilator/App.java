@@ -1,4 +1,7 @@
 package com.larpannihilator;
+import com.larpannihilator.contracts.IGameCatalog;
+import com.larpannihilator.dataaccess.Database;
+import com.larpannihilator.dataaccess.GameCatalogDAO;
 import com.larpannihilator.server.ServiceDispatcher;
 import io.github.cdimascio.dotenv.Dotenv;
 import io.javalin.Javalin;
@@ -8,26 +11,33 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
-import java.util.Map;
+import java.io.IOException;
+import java.sql.SQLException;
 
 public class App{
-    public static void main(String[] args){
+    public static void main(String[] args) throws SQLException, IOException {
         //loading the environment variables
         Dotenv dotenv = Dotenv.load();
-        //serviceDispatcher var
-        var sd = new ServiceDispatcher();
+
+        //Initialize db
+        Database db = new Database(dotenv.get("DB_PATH", "data/la.db"));
+        db.initialize();
+
+        //serviceDispatcher var with a passed game catalog data (right now we pass the GameCatalogDAO)
+        IGameCatalog gCatalog = new GameCatalogDAO(db);
+        var sd = new ServiceDispatcher(gCatalog);
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {
             //adding routes/menu options for the localhost to order
-            config.routes.get("/", sd::ShowAccount);
-            config.routes.get("/quiz", sd::ShowQuiz);
-            config.routes.get("/results", sd::ShowResults);
-            config.routes.get("/path", sd::ShowPath);
+            config.routes.get("/", sd::showAccount);
+            config.routes.get("/quiz", sd::showQuiz);
+            config.routes.get("/results", sd::showResults);
+            config.routes.get("/path", sd::showPath);
             config.routes.get("/login/steam", sd::ShowSteamLogin);
             config.routes.post("/login/steam", sd::HandleSteamLogin);
 
-            //adding static files to config to use css+images+js
+            //adding static files to config to use CSS+images+js
             config.staticFiles.add(staticFiles -> {
                 staticFiles.directory = "/public";
                 staticFiles.location = Location.CLASSPATH;
