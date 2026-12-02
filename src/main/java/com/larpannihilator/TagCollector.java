@@ -2,48 +2,57 @@ package com.larpannihilator;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.larpannihilator.dataaccess.SteamSpyClient;
+import com.larpannihilator.dataaccess.SteamStoreClient;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public class TagCollector {
     public static void main(String[] args) throws Exception {
         HttpClient client = HttpClient.newHttpClient();
+        SteamSpyClient steamSpyClient = new SteamSpyClient();
+        SteamStoreClient steamStoreClient = new SteamStoreClient();
+
+        //Where to save retrieved data : file
+        Path storeFolder = Path.of("data", "raw", "store");
+        Files.createDirectories(storeFolder);
+        Path spyFolder = Path.of("data", "raw", "spy");
+        Files.createDirectories(spyFolder);
+
+        List<Integer> failedIds = new ArrayList<>();
+
         ObjectMapper mapper = new ObjectMapper();
 
         int ids[] = {730, 413150, 367520, 504230, 698780, 1346460, 3732660, 1171980, 431960, 378648, 1092840, 219, 247750};
 
         for(int id : ids) {
-            //building steamspy url request for data and sending it. Then receiving the response
-            String steamspy_url = "https://steamspy.com/api.php?request=appdetails&appid=" + id;
-            HttpRequest steamspy_request = HttpRequest.newBuilder(URI.create(steamspy_url)).GET().build();
-            HttpResponse<String> steamspy_response = client.send(steamspy_request, HttpResponse.BodyHandlers.ofString());
+            try {
+                //Where to store the steam store resposnes
+                Path storeFile = storeFolder.resolve(id + ".json");
+                if(!Files.exists(storeFile)) {
+                    String storeJson = steamStoreClient.fetchAppDetails(id);
+                    Files.writeString(storeFile, storeJson);
+                    Thread.sleep(1500);
+                }
 
-            //same as steamspy but with steam api
-            String steam_url = "https://store.steampowered.com/api/appdetails?appids=" + id + "&1=english";
-            HttpRequest steam_request = HttpRequest.newBuilder(URI.create(steam_url)).GET().build();
-            HttpResponse<String> steam_response = client.send(steam_request, HttpResponse.BodyHandlers.ofString());
-
-            //steamspy : tags
-            JsonNode ss_game = mapper.readTree(steamspy_response.body());
-
-            //steam : name + type
-            JsonNode s_game =  mapper.readTree(steam_response.body()).path(String.valueOf(id)).path("data");
-
-            System.out.println(s_game.get("name").asText());
-            System.out.println(s_game.get("type").asText());
-            System.out.println(ss_game.get("tags"));
-            System.out.println(s_game.get("genres"));
-
-            Thread.sleep(1000);
+                //Where to store the steam spy responses
+                Path spyFile = spyFolder.resolve(id + ".json");
+                if(!Files.exists(spyFile)) {
+                    String spyJson = steamSpyClient.fetchAppDetails(id);
+                    Files.writeString(spyFile, spyJson);
+                    Thread.sleep(1000);
+                }
+            } catch (Exception e) {
+                System.out.println(id + e.getMessage());
+                failedIds.add(id);
+            }
         }
-
-        //building steamspy url request for data and sending it. Then receiving the response
-        String steamspy_url = "https://steamspy.com/api.php?request=all&page=0";
-        HttpRequest steamspy_request = HttpRequest.newBuilder(URI.create(steamspy_url)).GET().build();
-        HttpResponse<String> steamspy_response = client.send(steamspy_request, HttpResponse.BodyHandlers.ofString());
-
-        System.out.println(steamspy_response.body());
     }
 }
