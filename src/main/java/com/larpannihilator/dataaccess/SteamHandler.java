@@ -23,6 +23,9 @@ public class SteamHandler {
         var request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
+        //400 - invalid steamid
+        //200 - Correctly matched (off by one character as well)
+
         List<String> names = new ArrayList<>();
         JsonNode games = mapper.readTree(response.body()).path("response").path("games");
         for (JsonNode g : games) {

@@ -2,6 +2,7 @@ package com.larpannihilator;
 import com.larpannihilator.contracts.IGameCatalog;
 import com.larpannihilator.dataaccess.Database;
 import com.larpannihilator.dataaccess.GameCatalogDAO;
+import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.server.ServiceDispatcher;
 import io.github.cdimascio.dotenv.Dotenv;
 import io.javalin.Javalin;
@@ -23,9 +24,10 @@ public class App{
         Database db = new Database(dotenv.get("DB_PATH", "data/la.db"));
         db.initialize();
 
-        //serviceDispatcher var with a passed game catalog data (right now we pass the GameCatalogDAO)
+        //serviceDispatcher var with a passed game catalog data (right now we pass the GameCatalogDAO) and steam handler
         IGameCatalog gCatalog = new GameCatalogDAO(db);
-        var sd = new ServiceDispatcher(gCatalog);
+        SteamHandler sHandler = new SteamHandler();
+        var sd = new ServiceDispatcher(gCatalog, sHandler);
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {

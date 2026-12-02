@@ -1,6 +1,7 @@
 package com.larpannihilator.server;
 
 import com.larpannihilator.contracts.IGameCatalog;
+import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.model.Game;
 import com.larpannihilator.model.GameScore;
 import io.javalin.http.Context;
@@ -13,9 +14,11 @@ public class ServiceDispatcher {
     //          Communicate back to browser
 
     private final IGameCatalog gameCatalog;
+    private final SteamHandler steamHandler;
 
-    public ServiceDispatcher(IGameCatalog gameCatalog) {
+    public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler) {
         this.gameCatalog = gameCatalog;
+        this.steamHandler = steamHandler;
     }
 
     //All the routes/pages/menu items on the website
