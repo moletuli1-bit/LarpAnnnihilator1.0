@@ -12,7 +12,7 @@ public class Game {
     }
 
     //getters
-    public int getAppID() {
+    public int getAppId() {
         return appID;
     }
     public String getName() {
