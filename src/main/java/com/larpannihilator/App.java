@@ -24,6 +24,8 @@ public class App{
             config.routes.get("/quiz", sd::ShowQuiz);
             config.routes.get("/results", sd::ShowResults);
             config.routes.get("/path", sd::ShowPath);
+            config.routes.get("/login/steam", sd::ShowSteamLogin);
+            config.routes.post("/login/steam", sd::HandleSteamLogin);
 
             //adding static files to config to use css+images+js
             config.staticFiles.add(staticFiles -> {
