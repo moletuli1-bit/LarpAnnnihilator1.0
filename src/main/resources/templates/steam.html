@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><title>Enter Steam ID</title></head>
+<body>
+<h1>Enter your SteamID</h1>
+<p th:if="${error}" th:text="${error}" style="color:#ff0000"></p>
+<form method="post" action="/login/steam">
+  <input type="text" name="steamId" placeholder="17-digit SteamID64"
+         pattern="[0-9]{17}" required>
+  <button type="submit">Find my games</button>
+</form>
+</body>
+</html>
