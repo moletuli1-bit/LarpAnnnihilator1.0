@@ -54,7 +54,7 @@ public class Database {
                     )
                     """);
         }
-        seedGames();
+        //seedGames();
     }
 
     //seeding database with mock games
