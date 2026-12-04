@@ -9,14 +9,23 @@ import com.larpannihilator.dataaccess.SteamSpyClient;
 import com.larpannihilator.dataaccess.SteamStoreClient;
 import io.github.cdimascio.dotenv.Dotenv;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
 public class TagCollector {
+    public static int saved, notGame, sftware, noTags, noData, missingFiles = 0;
+
     public static void main(String[] args) throws Exception {
         SteamSpyClient steamSpyClient = new SteamSpyClient();
         SteamStoreClient steamStoreClient = new SteamStoreClient();
+
+        var mapper = new ObjectMapper();
+
+        List<Integer> failedIds = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        int[] idsTest = {730, 413150, 367520, 504230, 698780, 1346460, 3732660, 1171980, 431960, 378648, 1092840, 219, 247750};
 
         //loading the environment variables
         Dotenv dotenv = Dotenv.load();
@@ -31,10 +40,37 @@ public class TagCollector {
         Files.createDirectories(storeFolder);
         Path spyFolder = Path.of("data", "raw", "spy");
         Files.createDirectories(spyFolder);
+        Path bulkFolder = Path.of("data", "raw", "bulk");
+        Files.createDirectories(bulkFolder);
 
-        List<Integer> failedIds = new ArrayList<>();
+        //fetch and save bulk files from steamspy
+        for(int i = 0; i < 10; i++) {
+            try{
+                Path bulkFile = bulkFolder.resolve("page"  + i + ".json");
+                if(!Files.exists(bulkFile)) {
+                    Thread.sleep(60000); // wait after every request, good or bad
+                    String bulk = steamSpyClient.fetchAllPage(i);
 
-        int ids[] = {730, 413150, 367520, 504230, 698780, 1346460, 3732660, 1171980, 431960, 378648, 1092840, 219, 247750};
+                    // Check the reply before saving it
+                    JsonNode check = mapper.readTree(bulk);
+                    if(!check.isObject() || check.size() < 300) {
+                        throw new IOException("page " + i + ": saved with only " + check.size() + " entries");
+                    }
+
+                    Files.writeString(bulkFile, bulk);
+                }
+
+                //Read the bulk file and populate id list
+                String bulkString = Files.readString(bulkFile);
+                JsonNode bulkReader = mapper.readTree(bulkString);
+                for(var ID : bulkReader.properties()){
+                    ids.add(Integer.parseInt(ID.getKey()));
+                }
+                System.out.println("id amt: " + ids.size());
+            }catch (IOException e){
+                System.out.println(i + " -> " + e);
+            }
+        }
 
         //fetching games and saving them within a json file in data/raw/(store/spy)
         for(int id : ids) {
@@ -42,17 +78,29 @@ public class TagCollector {
                 //Where to store the steam store responses
                 Path storeFile = storeFolder.resolve(id + ".json");
                 if(!Files.exists(storeFile)) {
-                    String storeJson = steamStoreClient.fetchAppDetails(id);
-                    Files.writeString(storeFile, storeJson);
                     Thread.sleep(1500);
+                    String storeJson = steamStoreClient.fetchAppDetails(id);
+
+                    // Only save it if it is real JSON (readTree throws on junk text)
+                    if(!mapper.readTree(storeJson).isObject()) {
+                        throw new IOException(id + ": store reply is not a JSON object");
+                    }
+                    Files.writeString(storeFile, storeJson);
+                    System.out.println("saved a game/app...");
                 }
 
                 //Where to store the steam spy responses
                 Path spyFile = spyFolder.resolve(id + ".json");
                 if(!Files.exists(spyFile)) {
+                    Thread.sleep(1500);
                     String spyJson = steamSpyClient.fetchAppDetails(id);
+
+                    // Only save it if it is real JSON (readTree throws on junk text)
+                    if(!mapper.readTree(spyJson).isObject()) {
+                        throw new IOException(id + ": store reply is not a JSON object");
+                    }
                     Files.writeString(spyFile, spyJson);
-                    Thread.sleep(1000);
+                    System.out.println("saved a game/app...");
                 }
             } catch (Exception e) {
                 System.out.println(id + e.getMessage());
@@ -60,12 +108,11 @@ public class TagCollector {
             }
         }
 
-        var mapper = new ObjectMapper();
-
-        //Checks of fecthed games from steam to filter out failed saves/corrupted saves/software saved as 'game'
+        //Checks of fetched games from steam to filter out failed saves/corrupted saves/software saved as 'game'
         for(int id : ids) {
             if(!Files.exists(spyFolder.resolve(id + ".json")) || !Files.exists(storeFolder.resolve(id + ".json"))) {
                 System.out.println(id + " was not saved as a json file correctly...");
+                missingFiles++;
                 continue;
             }
             try{
@@ -74,14 +121,11 @@ public class TagCollector {
                 String storeString = Files.readString(storeFolder.resolve(id + ".json"));
 
                 System.out.println(id);
-                System.out.println(spyString);
-                System.out.println(storeString);
 
                 //genre ids related to Software
-                Set<String> softwareIds = Set.of("51", "53", "55", "57");
-                //GameCatalog variable to save game into 'games' + 'tags'+ 'game_tags'
+                Set<String> softwareIds = Set.of("51", "53", "55", "57", "60", "52", "56", "58", "59");
 
-
+                //Make mapper objects for both steam spy and store
                 JsonNode storeReader = mapper.readTree(storeString).path(String.valueOf(id));
                 JsonNode spyReader = mapper.readTree(spyString);
 
@@ -100,24 +144,28 @@ public class TagCollector {
                                   storeReader.path("data").path("name").asText(),
                                   storeReader.path("data").path("type").asText(),
                                   tagsVotes);
-            } catch(Exception e){
-
+                saved++;
+            } catch(RuntimeException e){
+                System.out.println(id + ": " + e.getMessage());
             }
-
             //given delays, do you know how to calculate cycle time?
             //what's cycle time, latency of instruction?
         }
+        System.out.println("saved " + saved + ", not a game " + notGame + ", software " + sftware + ", no tags "
+                           + noTags + ", noData " + noData + ", missingFiles " + missingFiles);
     }
 
     public static boolean isAppIdValid(int id, JsonNode spyReader, JsonNode storeReader, Set<String> softwareIds) {
         //Check if game was properly fetched and saved from steam store into its store.json file
         if(!storeReader.path("success").asBoolean()){
             System.out.println(id + ": Correctly found file, no data available in store...");
+            noData++;
             return false;
         }
         //Check if store.json has the correct 'type'
         if(!storeReader.path("data").path("type").asText().equals("game")){
             System.out.println(id + " is not a game...");
+            notGame++;
             return false;
         }
         //Even wallpaper engine has a 'game' type but isn't, so we have to look at genre as well
@@ -133,6 +181,7 @@ public class TagCollector {
         }
         if(isSoftware){
             System.out.println(id + ": Software found...");
+            sftware++;
             return false;
         }
 
@@ -140,6 +189,7 @@ public class TagCollector {
         JsonNode tags = spyReader.path("tags");
         if(!tags.isObject() || tags.isEmpty()){
             System.out.println(id + " tags is missing or is not an object...");
+            noTags++;
             return false;
         }
         return true;
