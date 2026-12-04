@@ -55,11 +55,14 @@ NOT_FOR_CLUSTERING = {
 
 def load_game_tags(conn):
     """Return {app_id: {tag_id: weight}} with weight = votes / the game's top votes."""
+
+    #goes through game_tags table and and creates a dictionary to find votes of a tag based on app_id+tag_id
     rows = conn.execute("SELECT app_id, tag_id, votes FROM game_tags").fetchall()
     votes_by_game = defaultdict(dict)
     for app_id, tag_id, votes in rows:
         votes_by_game[app_id][tag_id] = votes or 0
 
+    #creates the desired list of weights based on app_id and padding with top-voted tag against other tags
     weights = {}
     for app_id, tag_votes in votes_by_game.items():
         top = max(tag_votes.values())
@@ -72,15 +75,19 @@ def choose_candidate_tags(conn, weights):
     """Tags that may be clustered: role says so (or not excluded), and common enough."""
     names = {}
     roles = {}
+
+    #collecting all the names, tags, and roles
     for tag_id, name, role in conn.execute("SELECT tag_id, name, role FROM tags"):
         names[tag_id] = name
         roles[tag_id] = role
 
+    #increments amt of times a certain tag is found in a game by combing through weights list
     games_per_tag = defaultdict(int)
     for tag_weights in weights.values():
         for tag_id in tag_weights:
             games_per_tag[tag_id] += 1
 
+    #creates a set of tags that can be clustered
     candidates = set()
     for tag_id, name in names.items():
         if roles[tag_id] is not None:
@@ -99,6 +106,7 @@ def npmi_scores(weights, candidates):
     pair_total = defaultdict(float)   # sum of min(weight_a, weight_b) over shared games
     pair_count = defaultdict(int)     # number of games that have both tags
 
+    #finds the tags and weights of a current game in loop that are allowed to cluster, then pairs them and adds that recorded pair in the dicts
     for tag_weights in weights.values():
         tags = sorted(t for t in tag_weights if t in candidates)
         for t in tags:
@@ -113,11 +121,14 @@ def npmi_scores(weights, candidates):
     for (a, b), together in pair_total.items():
         if pair_count[(a, b)] < MIN_PAIR_GAMES:
             continue
+        #joint probability of ab
         p_ab = together / n_games
+        #mutual probabilities of a and b appearing
         p_a = tag_total[a] / n_games
         p_b = tag_total[b] / n_games
         if p_ab <= 0 or p_ab >= 1:
             continue
+        #how often we see the two tags together / how much we predicted they would be together because of how common they were
         pmi = math.log(p_ab / (p_a * p_b))
         scores[(a, b)] = pmi / -math.log(p_ab)   # NPMI, between -1 and 1
     return scores
