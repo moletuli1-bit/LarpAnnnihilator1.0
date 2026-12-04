@@ -18,6 +18,9 @@ data/*.db-shm
 # Raw Steam/SteamSpy responses from the collection job (large)
 data/raw/
 
+#Python cache folder from tag clustering
+__pycache__/
+
 # Logs
 *.log
 
