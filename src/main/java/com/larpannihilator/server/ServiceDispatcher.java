@@ -34,6 +34,13 @@ public class ServiceDispatcher {
         List<GameScore> gameScoreList = new ArrayList<>();
         for (Game g : gameList) {
             //TODO: add Recommender scores in GameScore construct
+            List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
+            if(ownedAppIds == null){
+                ctx.render("results", Map.of(
+                        "games", List.of(),
+                        "message", "Log in with Steam or take the quiz to get recommendations"
+                ));
+            }
             gameScoreList.add(new GameScore(g, List.of(), 0));
         }
 
@@ -61,7 +68,7 @@ public class ServiceDispatcher {
                 return;
             }
             ctx.sessionAttribute("steamId", steamId);
-            // later: save to the database / pass to the recommendation logic
+            ctx.sessionAttribute("ownedAppIds", games);
             ctx.redirect("/results");
         } catch (IllegalStateException e) {
             e.printStackTrace();

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cdimascio.dotenv.Dotenv;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,7 +16,7 @@ public class SteamHandler {
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public List<String> getOwnedGames(String steamId) throws Exception {
+    public List<Integer> getOwnedGames(String steamId) throws Exception {
         if (apiKey.isBlank()) throw new IllegalStateException("STEAM_API_KEY is missing");
 
         String url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/"
@@ -25,11 +24,11 @@ public class SteamHandler {
         var request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        List<String> names = new ArrayList<>();
+        List<Integer> appIds = new ArrayList<>();
         JsonNode games = mapper.readTree(response.body()).path("response").path("games");
         for (JsonNode g : games) {
-            names.add(g.path("name").asText());
+            appIds.add(g.path("name").asInt());
         }
-        return names;
+        return appIds;
     }
 }
