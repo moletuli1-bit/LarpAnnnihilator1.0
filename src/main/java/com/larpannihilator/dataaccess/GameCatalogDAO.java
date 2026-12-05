@@ -2,11 +2,14 @@ package com.larpannihilator.dataaccess;
 
 import com.larpannihilator.contracts.IGameCatalog;
 import com.larpannihilator.model.Game;
+import com.larpannihilator.model.GameProfile;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -92,5 +95,28 @@ public class GameCatalogDAO implements IGameCatalog {
         } catch (SQLException e) {
             throw new RuntimeException("Could not save game " + appId, e);
         }
+    }
+
+    public Map<Integer, GameProfile> getAllGameProfiles(){
+        String clusterSql = "SELECT app_id, cluster_id, score FROM game_clusters";
+        Map<Integer, GameProfile> gameProfiles = new HashMap<>();
+        Map<Integer, Map<Integer, Double>> gameClusterScores = new HashMap<>();
+        try (Connection conn = laDB.connect();
+             PreparedStatement clusterStmt = conn.prepareStatement(clusterSql);
+             ResultSet rs = clusterStmt.executeQuery();) {
+                while(rs.next()){
+                    var appId = rs.getInt("app_id");
+                    var clusterId = rs.getInt("cluster_id");
+                    var score = rs.getDouble("score");
+
+                    gameClusterScores.computeIfAbsent(appId, k -> new HashMap<>()).put(clusterId, score);
+                }
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not read cluster from database...", e);
+        }
+        for(var entry : gameClusterScores.entrySet()){
+            gameProfiles.put(entry.getKey(), new GameProfile(entry.getKey(), entry.getValue()));
+        }
+        return gameProfiles;
     }
 }

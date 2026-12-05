@@ -108,7 +108,7 @@ public class TagCollector {
             }
         }
 
-        //Checks of fetched games from steam to filter out failed saves/corrupted saves/software saved as 'game'
+        //Checks of fetched games from steam to filter out failed saves/no data saves/software saved as 'game'
         for(int id : ids) {
             if(!Files.exists(spyFolder.resolve(id + ".json")) || !Files.exists(storeFolder.resolve(id + ".json"))) {
                 System.out.println(id + " was not saved as a json file correctly...");
