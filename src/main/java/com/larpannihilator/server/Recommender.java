@@ -25,6 +25,10 @@ public class Recommender {
             if(ownedGames.contains(g.getValue().getAppId())) continue;
             if(gProfiles.get(g.getKey()) == null) continue;
 
+            //skip recommending sexual content/hentai/nsfw
+            Set<String> tags = new HashSet<>(g.getValue().getTags());
+            if(tags.contains("Sexual Content") || tags.contains("Hentai") || tags.contains("NSFW")) continue;
+
             //retrieve game's profile
             GameProfile gProfile = gProfiles.get(g.getKey());
             Map<Integer, Double> gClusters = gProfile.getClusters();

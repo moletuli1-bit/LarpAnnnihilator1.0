@@ -3,6 +3,7 @@ package com.larpannihilator.server;
 import com.larpannihilator.contracts.IGameCatalog;
 import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.model.Game;
+import com.larpannihilator.model.GameProfile;
 import com.larpannihilator.model.GameScore;
 import io.javalin.http.Context;
 import java.util.ArrayList;
@@ -15,10 +16,14 @@ public class ServiceDispatcher {
 
     private final IGameCatalog gameCatalog;
     private final SteamHandler steamHandler;
+    private final GenreAnalyzer genreAnalyzer;
+    private final Recommender recommender;
 
-    public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler) {
+    public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler, GenreAnalyzer genreAnalyzer, Recommender recommender) {
         this.gameCatalog = gameCatalog;
         this.steamHandler = steamHandler;
+        this.genreAnalyzer = genreAnalyzer;
+        this.recommender = recommender;
     }
 
     //All the routes/pages/menu items on the website
@@ -29,20 +34,21 @@ public class ServiceDispatcher {
         ctx.render("quiz", Map.of());
     }
     public void showResults(Context ctx) {
-        Map<Integer, Game> gameList = gameCatalog.getAllGames();
-
-        List<GameScore> gameScoreList = new ArrayList<>();
-        for (var g : gameList.entrySet()) {
-            //TODO: add Recommender scores in GameScore construct
-            List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
-            if(ownedAppIds == null){
-                ctx.render("results", Map.of(
-                        "games", List.of(),
-                        "message", "Log in with Steam or take the quiz to get recommendations"
-                ));
-            }
-            gameScoreList.add(new GameScore(g.getValue(),0));
+        List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
+        Map<Integer, Double> userProfile = ctx.sessionAttribute("usrProfile");
+        if(ownedAppIds == null || userProfile== null) {
+            ctx.render("results", Map.of(
+                    "games", List.of(),
+                    "message", "Could not load user preferences"
+            ));
+            return;
         }
+
+        Map<Integer, Game> gameList = gameCatalog.getAllGames();
+        var gProfiles = gameCatalog.getAllGameProfiles();
+
+        //Make rank of games
+        List<GameScore> gameScoreList = recommender.rankGames(userProfile, gProfiles, ownedAppIds, gameList);
 
         ctx.render("results", Map.of("games", gameScoreList));
     }
@@ -67,8 +73,14 @@ public class ServiceDispatcher {
                         "No games found. Make sure Game details is set to Public."));
                 return;
             }
+            var userProfile = genreAnalyzer.calculateGenreTaste(games, gameCatalog.getAllGameProfiles());
+            if(userProfile == null) {
+                ctx.render("steam", Map.of("error", "Could not load user recommendations, take the quiz?"));
+                return;
+            }
             ctx.sessionAttribute("steamId", steamId);
             ctx.sessionAttribute("ownedAppIds", games);
+            ctx.sessionAttribute("usrProfile", userProfile);
             ctx.redirect("/results");
         } catch (IllegalStateException e) {
             e.printStackTrace();

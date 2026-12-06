@@ -20,14 +20,14 @@ public class SteamHandler {
         if (apiKey.isBlank()) throw new IllegalStateException("STEAM_API_KEY is missing");
 
         String url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/"
-                + "?key=" + apiKey + "&steamid=" + steamId + "&include_appinfo=true";
+                + "?key=" + apiKey + "&steamid=" + steamId;
         var request = HttpRequest.newBuilder(URI.create(url)).GET().build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
         List<Integer> appIds = new ArrayList<>();
         JsonNode games = mapper.readTree(response.body()).path("response").path("games");
         for (JsonNode g : games) {
-            appIds.add(g.path("name").asInt());
+            appIds.add(g.path("appid").asInt());
         }
         return appIds;
     }

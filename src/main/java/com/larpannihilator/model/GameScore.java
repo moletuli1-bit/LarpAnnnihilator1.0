@@ -26,4 +26,7 @@ public class GameScore {
     public String getName() {
         return game.getName();
     }
+    public List<String> getTags(){
+        return game.getTags();
+    }
 }

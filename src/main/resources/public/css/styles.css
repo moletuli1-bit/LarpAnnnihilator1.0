@@ -417,3 +417,33 @@ h2 {
         justify-content: space-between;
     }
 }
+
+/* ---------- Steam login page ---------- */
+.login-card {
+    max-width: 520px;
+}
+
+.field-label {
+    display: block;
+    font-weight: 600;
+    margin: 0 0 0.4rem;
+}
+
+.text-input {
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.text-input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.login-card .small {
+    margin: 0.6rem 0 1rem;
+}

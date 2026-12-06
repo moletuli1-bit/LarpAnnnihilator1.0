@@ -3,6 +3,8 @@ import com.larpannihilator.contracts.IGameCatalog;
 import com.larpannihilator.dataaccess.Database;
 import com.larpannihilator.dataaccess.GameCatalogDAO;
 import com.larpannihilator.dataaccess.SteamHandler;
+import com.larpannihilator.server.GenreAnalyzer;
+import com.larpannihilator.server.Recommender;
 import com.larpannihilator.server.ServiceDispatcher;
 import io.github.cdimascio.dotenv.Dotenv;
 import io.javalin.Javalin;
@@ -27,7 +29,9 @@ public class App{
         //serviceDispatcher var with a passed game catalog data (right now we pass the GameCatalogDAO) and steam handler
         IGameCatalog gCatalog = new GameCatalogDAO(db);
         SteamHandler sHandler = new SteamHandler();
-        var sd = new ServiceDispatcher(gCatalog, sHandler);
+        GenreAnalyzer gAnalyzer = new GenreAnalyzer();
+        Recommender recommender = new Recommender();
+        var sd = new ServiceDispatcher(gCatalog, sHandler, gAnalyzer, recommender);
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {

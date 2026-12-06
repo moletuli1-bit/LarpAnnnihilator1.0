@@ -1,13 +1,72 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head><title>Enter Steam ID</title></head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  Steam login page (temporary manual-ID login before OpenID).
+  Routes: GET /login/steam shows it, POST /login/steam submits it.
+  Data this page can use (optional):
+    error   String   A message to show, e.g. "Enter a valid 17-digit SteamID64."
+                     or the "take the quiz" message when no profile could be made.
+  Form field sent to POST /login/steam:
+    steamId   the 17-digit SteamID64 the user typed
+*/-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LarpAnnihilator: Sign in with Steam</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
 <body>
-<h1>Enter your SteamID</h1>
-<p th:if="${error}" th:text="${error}" style="color:#ff0000"></p>
-<form method="post" action="/login/steam">
-  <input type="text" name="steamId" placeholder="17-digit SteamID64"
-         pattern="[0-9]{17}" required>
-  <button type="submit">Find my games</button>
-</form>
+
+<header class="site-header">
+    <a class="logo" href="/">LarpAnnihilator</a>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/quiz">Quiz</a>
+        <a href="/results">Results</a>
+        <a href="/path">Path</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="hero">
+        <h1>Sign in with Steam</h1>
+        <p class="lead">
+            Enter your SteamID and we'll read your library to work out what you usually play.
+        </p>
+    </section>
+
+    <!-- Shown only when the server passes an "error" message -->
+    <p class="notice notice-warning" th:if="${error != null}" th:text="${error}">
+        Error message goes here.
+    </p>
+
+    <article class="card login-card">
+        <form method="post" action="/login/steam">
+            <label class="field-label" for="steamId">SteamID64</label>
+            <input class="text-input" type="text" id="steamId" name="steamId"
+                   placeholder="17-digit SteamID64, e.g. 76561198000000000"
+                   pattern="[0-9]{17}" inputmode="numeric" required>
+
+            <p class="small muted">
+                Your SteamID64 is the 17-digit number starting with 7656119. Find it on
+                <a href="https://steamid.io" target="_blank" rel="noopener">steamid.io</a>
+                by pasting your profile link. Your profile's <strong>Game details</strong>
+                must be set to Public.
+            </p>
+
+            <div class="actions">
+                <button class="button button-primary" type="submit">Find my games</button>
+                <a class="button button-quiet" href="/quiz">Take the quiz instead</a>
+            </div>
+        </form>
+    </article>
+
+</main>
+
+<footer class="site-footer">
+    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
+</footer>
+
 </body>
 </html>
