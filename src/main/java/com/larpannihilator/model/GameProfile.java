@@ -18,4 +18,7 @@ public class GameProfile {
     public double getClusterShare(int c){
         return clusters.getOrDefault(c, 0.0);
     }
+    public Map<Integer, Double> getClusters() {
+        return this.clusters;
+    }
 }
