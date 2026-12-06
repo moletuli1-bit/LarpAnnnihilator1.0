@@ -29,10 +29,10 @@ public class ServiceDispatcher {
         ctx.render("quiz", Map.of());
     }
     public void showResults(Context ctx) {
-        List<Game> gameList = gameCatalog.getAllGames();
+        Map<Integer, Game> gameList = gameCatalog.getAllGames();
 
         List<GameScore> gameScoreList = new ArrayList<>();
-        for (Game g : gameList) {
+        for (var g : gameList.entrySet()) {
             //TODO: add Recommender scores in GameScore construct
             List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
             if(ownedAppIds == null){
@@ -41,7 +41,7 @@ public class ServiceDispatcher {
                         "message", "Log in with Steam or take the quiz to get recommendations"
                 ));
             }
-            gameScoreList.add(new GameScore(g, List.of(), 0));
+            gameScoreList.add(new GameScore(g.getValue(),0));
         }
 
         ctx.render("results", Map.of("games", gameScoreList));

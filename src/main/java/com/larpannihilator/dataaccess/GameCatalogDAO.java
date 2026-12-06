@@ -21,15 +21,36 @@ public class GameCatalogDAO implements IGameCatalog {
     }
 
     @Override
-    public List<Game> getAllGames() {
-        List<Game> gameList = new ArrayList<>();
-        String query = "SELECT app_id, name, type FROM games";
+    public Map<Integer, Game> getAllGames() {
+        Map<Integer, Game> gameList = new HashMap<>();
+
+        //build tags first: app id -> that game's tag names, highest-voted first
+        Map<Integer, List<String>> gTags = new HashMap<>();
+        String tagSql = "SELECT gt.app_id, t.name " +
+                "FROM game_tags gt " +
+                "JOIN tags t ON t.tag_id = gt.tag_id " +
+                "ORDER BY gt.app_id, gt.rank";
         try (Connection conn = laDB.connect();
-             PreparedStatement select = conn.prepareStatement(query);
+             PreparedStatement tagStmt = conn.prepareStatement(tagSql);
+             ResultSet rs = tagStmt.executeQuery()) {
+            while (rs.next()) {
+                var appId = rs.getInt("app_id");
+                var tagName = rs.getString("name");
+
+                gTags.computeIfAbsent(appId, k -> new ArrayList<>()).add(tagName);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not read tags from database...", e);
+        }
+
+        String gameQuery = "SELECT app_id, name, type FROM games";
+        try (Connection conn = laDB.connect();
+             PreparedStatement select = conn.prepareStatement(gameQuery);
              ResultSet rs = select.executeQuery()) {
             while (rs.next()) {
-                Game g =  new Game(rs.getInt("app_id"), rs.getString("name"), rs.getString("type"));
-                gameList.add(g);
+                var id = rs.getInt("app_id");
+                Game g =  new Game(id, rs.getString("name"), rs.getString("type"), gTags.getOrDefault(id, List.of()));
+                gameList.put(id, g);
             }
         } catch (SQLException e) {
             throw new RuntimeException("Could not read games from database...", e);
@@ -37,6 +58,7 @@ public class GameCatalogDAO implements IGameCatalog {
         return gameList;
     }
 
+    @Override
     public void saveGame(int appId, String name, String type, Map<String, Integer> tags) {
         String gameSql      = "INSERT OR REPLACE INTO games (app_id, name, type) VALUES (?, ?, ?)";
         String clearTagsSql = "DELETE FROM game_tags WHERE app_id = ?";
@@ -97,6 +119,7 @@ public class GameCatalogDAO implements IGameCatalog {
         }
     }
 
+    @Override
     public Map<Integer, GameProfile> getAllGameProfiles(){
         String clusterSql = "SELECT app_id, cluster_id, score FROM game_clusters";
         Map<Integer, GameProfile> gameProfiles = new HashMap<>();

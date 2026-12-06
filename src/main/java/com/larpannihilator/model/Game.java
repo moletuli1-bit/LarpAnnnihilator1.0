@@ -1,26 +1,31 @@
 package com.larpannihilator.model;
 
+import java.util.List;
+
 public class Game {
     private final int appID;
     private final String name;
     private final String type;
+    private final List<String> tags;
 
-    public Game(int appID, String name, String type) {
+    public Game(int appID, String name, String type, List<String> tags) {
         this.appID = appID;
         this.name = name;
         this.type = type;
+        this.tags = tags;
     }
 
     //getters
     public int getAppId() {
-        return appID;
+        return this.appID;
     }
     public String getName() {
-        return name;
+        return this.name;
     }
     public String getType() {
-        return type;
+        return this.type;
     }
-
-
+    public List<String> getTags() {
+        return this.tags;
+    }
 }
