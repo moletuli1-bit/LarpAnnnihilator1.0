@@ -8,7 +8,7 @@ import java.util.*;
 
 public class Recommender {
 
-    public List<GameScore> rankGames(Map<Integer, Double> usrProfile, Map<Integer, GameProfile> gProfiles, List<Integer> ownedApps, Map<Integer, Game> gList) {
+    public List<GameScore> rankGames(Map<Integer, Double> usrProfile, Map<Integer, GameProfile> gProfiles, List<Integer> ownedApps, Map<Integer, Game> gList, Map<String, String> filters) {
         //cheap lookup
         Set<Integer> ownedGames = new HashSet<>(ownedApps);
 
@@ -28,6 +28,23 @@ public class Recommender {
             //skip recommending sexual content/hentai/nsfw
             Set<String> tags = new HashSet<>(g.getValue().getTags());
             if(tags.contains("Sexual Content") || tags.contains("Hentai") || tags.contains("NSFW")) continue;
+
+            //go through filters and skip game if game does not have filter option
+            boolean skip = false;
+            for(var entry : filters.entrySet()){
+                //if filter is "off" then we go to next filter
+                if(entry.getValue() == null) {
+                    continue;
+                }else if((!entry.getKey().equals("Co-op") && !tags.contains(entry.getKey()))
+                        || (entry.getKey().equals("Co-op")
+                        && !(tags.contains("Co-op") || tags.contains("Online Co-Op")
+                        || tags.contains("Local Co-Op") || tags.contains("Co-op Campaign")))){
+                    //game does not have any of the filters required to add it to the rank, so skip
+                    skip = true;
+                    break;
+                }
+            }
+            if(skip) continue;
 
             //retrieve game's profile
             GameProfile gProfile = gProfiles.get(g.getKey());

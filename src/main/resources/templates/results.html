@@ -18,6 +18,13 @@
                   checkbox stays ticked after the page reloads
   The filter form sends GET /results?indie=on&singleplayer=on&coop=on (only the
   ticked boxes are sent). In Java: ctx.queryParam("indie") is "on" or null.
+  Pagination (games holds only the current page's games):
+    page          int      current page, starting at 1
+    totalPages    int      number of pages (at least 1)
+    startRank     int      how many games come before this page (0 on page 1),
+                           added to the row number so ranks continue across pages
+    filterQuery   String   active filters for the page links, e.g. "&indie=on" or ""
+  Page links go to GET /results?page=N plus filterQuery.
 */-->
 <head>
     <meta charset="UTF-8">
@@ -77,7 +84,7 @@
 
     <ol class="game-list" th:if="${message == null and games != null and !games.isEmpty()}">
         <li class="card game" th:each="game, stat : ${games}">
-            <span class="rank" th:text="${stat.count}">1</span>
+            <span class="rank" th:text="${(startRank != null ? startRank : 0) + stat.count}">1</span>
 
             <div class="game-info">
                 <h2 class="game-name" th:text="${game.name}">Game name</h2>
@@ -95,6 +102,29 @@
             </div>
         </li>
     </ol>
+
+    <!-- Page bar: only when there is more than one page -->
+    <nav class="pagination" aria-label="Result pages"
+         th:if="${message == null and totalPages != null and totalPages > 1}">
+        <a class="button button-small" th:if="${page > 1}"
+           th:href="|/results?page=${page - 1}${filterQuery}|">&larr; Previous</a>
+
+        <!-- Jump to a page: sends GET /results?page=N, plus the active filters -->
+        <form method="get" action="/results" class="page-jump">
+            <input type="hidden" name="indie" value="on" th:if="${indie}">
+            <input type="hidden" name="singleplayer" value="on" th:if="${singleplayer}">
+            <input type="hidden" name="coop" value="on" th:if="${coop}">
+
+            <label class="page-info" for="pageNumber">Page</label>
+            <input class="text-input page-input" type="number" id="pageNumber" name="page"
+                   min="1" th:max="${totalPages}" th:value="${page}" required>
+            <span class="page-info" th:text="|of ${totalPages}|">of 10</span>
+            <button type="submit" class="button button-small button-quiet">Go</button>
+        </form>
+
+        <a class="button button-small" th:if="${page < totalPages}"
+           th:href="|/results?page=${page + 1}${filterQuery}|">Next &rarr;</a>
+    </nav>
 
     <p class="next-step" th:if="${message == null and games != null and !games.isEmpty()}">
         Not sure where to start? <a href="/path">See a suggested path</a> that eases you
