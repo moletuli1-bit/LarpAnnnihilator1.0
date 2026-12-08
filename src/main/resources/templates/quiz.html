@@ -1,84 +1,146 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <!--/*
-  QuizPage. Routes: GET /quiz shows it, POST /quiz receives the answers.
-  Data this page uses:
-    questions   List of Question objects. Each Question needs:
-                  getId()       String or int   unique id, used as the form field name
-                  getText()     String          the question shown to the user
-                  getOptions()  List of Answer-option objects, each with:
-                                  getValue()  String   what gets sent to the server
-                                  getLabel()  String   what the user sees
-    error       String (optional)   e.g. "Please answer every question."
-  When the user clicks Submit, the browser sends a POST to /quiz with one field per
-  question: field name = question id, field value = the chosen option's value.
-  In Java you read each one with ctx.formParam(<question id>).
+  quiz.html
+  Model data expected:
+    questions : List<Question>  (getId, getText, getOptions -> List<QuizOption> with getValue = app ID, getLabel = game name)
+    error     : String, optional (e.g. "Tick at least one game")
+  Form: POST /quiz, every checkbox is named "games" and its value is the app ID,
+  so the server receives all ticked app IDs together as one list.
 */-->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Quiz | LarpAnnihilator</title>
+    <title>Quiz - larpannihilator</title>
     <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        .quiz-step {
+            border: 1px solid var(--border, #3a4250);
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+            margin: 1rem 0;
+        }
+        .quiz-step legend {
+            font-weight: bold;
+            padding: 0 0.5rem;
+        }
+        .quiz-progress {
+            font-size: 0.9rem;
+            opacity: 0.75;
+            margin: 0 0 0.75rem 0;
+        }
+        .quiz-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 0.5rem 1.5rem;
+        }
+        .quiz-options label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+        }
+        .quiz-nav {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: space-between;
+            margin-top: 1rem;
+        }
+        .quiz-hint {
+            font-size: 0.9rem;
+            opacity: 0.75;
+        }
+        .error {
+            color: var(--error, #ff6b6b);
+        }
+    </style>
 </head>
 <body>
+<main>
+    <h1>Which games have you enjoyed?</h1>
+    <p class="quiz-hint">Tick every game you enjoyed in each section. If you don't know any of them, just press Next.</p>
 
-<header class="site-header">
-    <a class="logo" href="/">LarpAnnihilator</a>
-    <nav>
-        <a href="/">Home</a>
-        <a href="/quiz" class="active">Quiz</a>
-        <a href="/results">Results</a>
-        <a href="/path">Path</a>
-    </nav>
-</header>
+    <p class="error" th:if="${error}" th:text="${error}">Error message</p>
 
-<main class="container">
+    <form id="quiz-form" method="post" action="/quiz">
 
-    <h1>What do you like to play?</h1>
-    <p class="lead">
-        Pick the answer that fits you best. There are no wrong answers.
-    </p>
+        <fieldset class="quiz-step" th:each="q, stat : ${questions}">
+            <legend th:text="${q.text}">Question text</legend>
+            <p class="quiz-progress" th:text="|Question ${stat.count} of ${stat.size}|">Question 1 of 16</p>
 
-    <p class="notice notice-warning" th:if="${error != null}" th:text="${error}">
-        Error message goes here.
-    </p>
-
-    <!-- Shown when the server has no questions to give -->
-    <p class="notice" th:if="${questions == null or questions.isEmpty()}">
-        The quiz isn't available right now. Please try again later.
-    </p>
-
-    <form method="post" action="/quiz" class="quiz"
-          th:unless="${questions == null or questions.isEmpty()}">
-
-        <!-- One block per question. "stat" gives the position: stat.count is 1, 2, 3... -->
-        <fieldset class="card question" th:each="question, stat : ${questions}">
-            <legend>
-                <span class="question-number" th:text="${stat.count}">1</span>
-                <span th:text="${question.text}">Question text</span>
-            </legend>
-
-            <!-- One radio button per answer option. Radios with the same name form a
-                 group, so the user can pick only one answer per question. -->
-            <label class="option" th:each="option : ${question.options}">
-                <input type="radio" required
-                       th:name="${question.id}"
-                       th:value="${option.value}">
-                <span th:text="${option.label}">Answer option</span>
-            </label>
+            <div class="quiz-options">
+                <label th:each="opt : ${q.options}">
+                    <input type="checkbox" name="games" th:value="${opt.value}">
+                    <span th:text="${opt.label}">Game name</span>
+                </label>
+            </div>
         </fieldset>
 
-        <div class="actions">
-            <button type="submit" class="button button-primary">See my recommendations</button>
-            <a class="button button-quiet" href="/">Leave the quiz</a>
+        <p class="error" id="quiz-client-error" hidden>Tick at least one game before submitting.</p>
+
+        <div class="quiz-nav">
+            <button type="button" id="quiz-back" hidden>Back</button>
+            <button type="button" id="quiz-next" hidden>Next</button>
+            <button type="submit" id="quiz-submit">See my recommendations</button>
         </div>
     </form>
 
+    <p><a href="/">Back to start</a></p>
 </main>
 
-<footer class="site-footer">
-    <p>LarpAnnihilator. Not affiliated with Valve or Steam.</p>
-</footer>
+<script>
+    // Shows one quiz section at a time. Without JavaScript, all sections stay
+    // visible and the submit button still works, so the quiz never breaks.
+    (function () {
+        var form = document.getElementById("quiz-form");
+        var steps = form.querySelectorAll(".quiz-step");
+        var backBtn = document.getElementById("quiz-back");
+        var nextBtn = document.getElementById("quiz-next");
+        var submitBtn = document.getElementById("quiz-submit");
+        var clientError = document.getElementById("quiz-client-error");
+        var current = 0;
 
+        if (steps.length === 0) {
+            return;
+        }
+
+        function show(index) {
+            for (var i = 0; i < steps.length; i++) {
+                steps[i].hidden = (i !== index);
+            }
+            var isFirst = (index === 0);
+            var isLast = (index === steps.length - 1);
+            backBtn.hidden = isFirst;
+            nextBtn.hidden = isLast;
+            submitBtn.hidden = !isLast;
+            clientError.hidden = true;
+            window.scrollTo(0, 0);
+        }
+
+        backBtn.addEventListener("click", function () {
+            if (current > 0) {
+                current--;
+                show(current);
+            }
+        });
+
+        nextBtn.addEventListener("click", function () {
+            if (current < steps.length - 1) {
+                current++;
+                show(current);
+            }
+        });
+
+        form.addEventListener("submit", function (event) {
+            var ticked = form.querySelectorAll("input[name='games']:checked").length;
+            if (ticked === 0) {
+                event.preventDefault();
+                clientError.hidden = false;
+            }
+        });
+
+        show(current);
+    })();
+</script>
 </body>
 </html>

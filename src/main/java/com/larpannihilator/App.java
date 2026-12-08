@@ -1,7 +1,9 @@
 package com.larpannihilator;
 import com.larpannihilator.contracts.IGameCatalog;
+import com.larpannihilator.contracts.IQuestionBank;
 import com.larpannihilator.dataaccess.Database;
 import com.larpannihilator.dataaccess.GameCatalogDAO;
+import com.larpannihilator.dataaccess.QuestionDAO;
 import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.server.GenreAnalyzer;
 import com.larpannihilator.server.Recommender;
@@ -31,7 +33,8 @@ public class App{
         SteamHandler sHandler = new SteamHandler();
         GenreAnalyzer gAnalyzer = new GenreAnalyzer();
         Recommender recommender = new Recommender();
-        var sd = new ServiceDispatcher(gCatalog, sHandler, gAnalyzer, recommender);
+        IQuestionBank questionBank = new QuestionDAO();
+        var sd = new ServiceDispatcher(gCatalog, sHandler, gAnalyzer, recommender, questionBank);
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {
@@ -42,6 +45,7 @@ public class App{
             config.routes.get("/path", sd::showPath);
             config.routes.get("/login/steam", sd::ShowSteamLogin);
             config.routes.post("/login/steam", sd::HandleSteamLogin);
+            config.routes.post("/quiz", sd::handleQuiz);
 
             //adding static files to config to use CSS+images+js
             config.staticFiles.add(staticFiles -> {

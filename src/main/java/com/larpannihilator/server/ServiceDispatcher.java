@@ -1,6 +1,7 @@
 package com.larpannihilator.server;
 
 import com.larpannihilator.contracts.IGameCatalog;
+import com.larpannihilator.contracts.IQuestionBank;
 import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.model.Game;
 import com.larpannihilator.model.GameProfile;
@@ -19,14 +20,17 @@ public class ServiceDispatcher {
     private final SteamHandler steamHandler;
     private final GenreAnalyzer genreAnalyzer;
     private final Recommender recommender;
+    private final IQuestionBank questionBank;
 
     private static final int PAGE_SIZE = 20;
 
-    public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler, GenreAnalyzer genreAnalyzer, Recommender recommender) {
+    public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler, GenreAnalyzer genreAnalyzer,
+                             Recommender recommender, IQuestionBank questions) {
         this.gameCatalog = gameCatalog;
         this.steamHandler = steamHandler;
         this.genreAnalyzer = genreAnalyzer;
         this.recommender = recommender;
+        this.questionBank = questions;
     }
 
     //All the routes/pages/menu items on the website
@@ -34,7 +38,43 @@ public class ServiceDispatcher {
         ctx.render("account", Map.of());
     }
     public void showQuiz(Context ctx) {
-        ctx.render("quiz", Map.of());
+        ctx.render("quiz", Map.of("questions", questionBank.getQuestions()));
+    }
+
+    public void handleQuiz(Context ctx) {
+        List<String> ticked = ctx.formParams("games");
+
+        List<Integer> quizApps = new ArrayList<>();
+        for (String value : ticked) {
+            try {
+                quizApps.add(Integer.parseInt(value));
+            } catch (NumberFormatException e) {
+                // skip anything that isn't a number (only happens if someone edits the form)
+            }
+        }
+
+        if (quizApps.isEmpty()) {
+            renderQuizWithError(ctx, "Tick at least one game so we can work out your taste.");
+            return;
+        }
+
+        Map<Integer, Double> usrProfile =
+                genreAnalyzer.calculateGenreTaste(quizApps, gameCatalog.getAllGameProfiles());
+
+        if (usrProfile == null) {
+            renderQuizWithError(ctx, "None of the games you ticked are in our catalog. Try ticking a few more.");
+            return;
+        }
+
+        ctx.sessionAttribute("ownedAppIds", quizApps);
+        ctx.sessionAttribute("usrProfile", usrProfile);
+        ctx.redirect("/results");
+    }
+
+    private void renderQuizWithError(Context ctx, String error) {
+        ctx.render("quiz", Map.of(
+                "questions", questionBank.getQuestions(),
+                "error", error));
     }
     public void showResults(Context ctx) {
         List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
