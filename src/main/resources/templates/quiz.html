@@ -6,91 +6,81 @@
     questions : List<Question>  (getId, getText, getOptions -> List<QuizOption> with getValue = app ID, getLabel = game name)
     error     : String, optional (e.g. "Tick at least one game")
   Form: POST /quiz, every checkbox is named "games" and its value is the app ID,
-  so the server receives all ticked app IDs together as one list.
+  so the server receives all picked app IDs together as one list.
+  Each game is a clickable card (styles in styles.css, "Quiz page" section);
+  the checkbox inside it is hidden but still sends the value.
 */-->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quiz - larpannihilator</title>
     <link rel="stylesheet" href="/css/styles.css">
-    <style>
-        .quiz-step {
-            border: 1px solid var(--border, #3a4250);
-            border-radius: 8px;
-            padding: 1.25rem 1.5rem;
-            margin: 1rem 0;
-        }
-        .quiz-step legend {
-            font-weight: bold;
-            padding: 0 0.5rem;
-        }
-        .quiz-progress {
-            font-size: 0.9rem;
-            opacity: 0.75;
-            margin: 0 0 0.75rem 0;
-        }
-        .quiz-options {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 0.5rem 1.5rem;
-        }
-        .quiz-options label {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            cursor: pointer;
-        }
-        .quiz-nav {
-            display: flex;
-            gap: 0.75rem;
-            justify-content: space-between;
-            margin-top: 1rem;
-        }
-        .quiz-hint {
-            font-size: 0.9rem;
-            opacity: 0.75;
-        }
-        .error {
-            color: var(--error, #ff6b6b);
-        }
-    </style>
 </head>
 <body>
-<main>
-    <h1>Which games have you enjoyed?</h1>
-    <p class="quiz-hint">Tick every game you enjoyed in each section. If you don't know any of them, just press Next.</p>
 
-    <p class="error" th:if="${error}" th:text="${error}">Error message</p>
+<!-- Replace this header with the one from results.html, keeping class="active" on the Quiz link -->
+<header class="site-header">
+    <a class="logo" href="/">larpannihilator</a>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/quiz" class="active">Quiz</a>
+        <a href="/results">Results</a>
+    </nav>
+</header>
+
+<main class="container">
+    <h1>Which games have you enjoyed?</h1>
+    <p class="lead">Pick every game you enjoyed in each section. If you don't know any of them, just press Next.</p>
+
+    <div class="notice notice-warning" th:if="${error}" th:text="${error}">Error message</div>
 
     <form id="quiz-form" method="post" action="/quiz">
 
         <fieldset class="quiz-step" th:each="q, stat : ${questions}">
-            <legend th:text="${q.text}">Question text</legend>
-            <p class="quiz-progress" th:text="|Question ${stat.count} of ${stat.size}|">Question 1 of 16</p>
+            <legend>
+                <span class="question-number" th:text="${stat.count}">1</span>
+                <span th:text="${q.text}">Question text</span>
+            </legend>
+            <p class="quiz-progress muted small" th:text="|Question ${stat.count} of ${stat.size}|">Question 1 of 16</p>
 
             <div class="quiz-options">
-                <label th:each="opt : ${q.options}">
+                <label class="quiz-card" th:each="opt : ${q.options}">
                     <input type="checkbox" name="games" th:value="${opt.value}">
-                    <span th:text="${opt.label}">Game name</span>
+                    <img class="quiz-card-img"
+                         th:src="|https://cdn.cloudflare.steamstatic.com/steam/apps/${opt.value}/header.jpg|"
+                         alt="" loading="lazy"
+                         onerror="this.style.visibility='hidden'">
+                    <span class="quiz-card-name" th:text="${opt.label}">Game name</span>
+                    <span class="quiz-card-check" aria-hidden="true">&#10003;</span>
                 </label>
             </div>
         </fieldset>
 
-        <p class="error" id="quiz-client-error" hidden>Tick at least one game before submitting.</p>
+        <div class="notice notice-warning" id="quiz-client-error" hidden>Pick at least one game before submitting.</div>
 
         <div class="quiz-nav">
-            <button type="button" id="quiz-back" hidden>Back</button>
-            <button type="button" id="quiz-next" hidden>Next</button>
-            <button type="submit" id="quiz-submit">See my recommendations</button>
+            <button type="button" class="button button-quiet quiz-back" id="quiz-back" hidden>
+                <span class="quiz-arrow" aria-hidden="true">&larr;</span> Back
+            </button>
+            <span class="quiz-count muted small" id="quiz-count" aria-live="polite">0 games selected</span>
+            <div class="quiz-forward">
+                <button type="button" class="button button-primary" id="quiz-next" hidden>
+                    Next <span class="quiz-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+                <button type="submit" class="button button-primary" id="quiz-submit">
+                    See my recommendations <span class="quiz-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </div>
         </div>
     </form>
-
-    <p><a href="/">Back to start</a></p>
 </main>
 
+<!-- Replace this footer with the one from results.html -->
+<footer class="site-footer">larpannihilator</footer>
+
 <script>
-    // Shows one quiz section at a time. Without JavaScript, all sections stay
-    // visible and the submit button still works, so the quiz never breaks.
+    // Shows one quiz section at a time and keeps a running count of picked games.
+    // Without JavaScript, all sections stay visible and the submit button still works.
     (function () {
         var form = document.getElementById("quiz-form");
         var steps = form.querySelectorAll(".quiz-step");
@@ -98,10 +88,20 @@
         var nextBtn = document.getElementById("quiz-next");
         var submitBtn = document.getElementById("quiz-submit");
         var clientError = document.getElementById("quiz-client-error");
+        var countText = document.getElementById("quiz-count");
         var current = 0;
 
         if (steps.length === 0) {
             return;
+        }
+
+        function tickedCount() {
+            return form.querySelectorAll("input[name='games']:checked").length;
+        }
+
+        function updateCount() {
+            var n = tickedCount();
+            countText.textContent = n + (n === 1 ? " game selected" : " games selected");
         }
 
         function show(index) {
@@ -131,14 +131,16 @@
             }
         });
 
+        form.addEventListener("change", updateCount);
+
         form.addEventListener("submit", function (event) {
-            var ticked = form.querySelectorAll("input[name='games']:checked").length;
-            if (ticked === 0) {
+            if (tickedCount() === 0) {
                 event.preventDefault();
                 clientError.hidden = false;
             }
         });
 
+        updateCount();
         show(current);
     })();
 </script>
