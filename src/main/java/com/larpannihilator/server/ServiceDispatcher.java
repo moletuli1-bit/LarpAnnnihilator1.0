@@ -3,14 +3,10 @@ package com.larpannihilator.server;
 import com.larpannihilator.contracts.IGameCatalog;
 import com.larpannihilator.contracts.IQuestionBank;
 import com.larpannihilator.dataaccess.SteamHandler;
-import com.larpannihilator.model.Game;
-import com.larpannihilator.model.GameProfile;
-import com.larpannihilator.model.GameScore;
+import com.larpannihilator.model.*;
 import io.javalin.http.Context;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+
+import java.util.*;
 
 public class ServiceDispatcher {
     //Goal/Job: receive every request made by the browser/localhost and handle them in here.
@@ -21,16 +17,19 @@ public class ServiceDispatcher {
     private final GenreAnalyzer genreAnalyzer;
     private final Recommender recommender;
     private final IQuestionBank questionBank;
+    private final PathFinder pathFinder;
 
     private static final int PAGE_SIZE = 20;
+    private static final int PATH_NEIGHBORS = 10;   // links kept per cluster; smaller = longer paths
 
     public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler, GenreAnalyzer genreAnalyzer,
-                             Recommender recommender, IQuestionBank questions) {
+                             Recommender recommender, IQuestionBank questions, PathFinder pathFinder) {
         this.gameCatalog = gameCatalog;
         this.steamHandler = steamHandler;
         this.genreAnalyzer = genreAnalyzer;
         this.recommender = recommender;
         this.questionBank = questions;
+        this.pathFinder = pathFinder;
     }
 
     //All the routes/pages/menu items on the website
@@ -147,7 +146,80 @@ public class ServiceDispatcher {
     }
 
     public void showPath(Context ctx) {
-        ctx.render("path", Map.of());
+        // 1. the player's data from the session (written by Steam login or the quiz)
+        List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
+        Map<Integer, Double> usrProfile = ctx.sessionAttribute("usrProfile");
+        if (ownedAppIds == null || usrProfile == null) {
+            renderPathMessage(ctx, "Log in with Steam or take the quiz first.");
+            return;
+        }
+
+        // 2. the game the player clicked: /path?appId=...
+        int appId;
+        try {
+            appId = Integer.parseInt(ctx.queryParam("appId"));
+        } catch (NumberFormatException e) {
+            renderPathMessage(ctx, "No game chosen. Pick a game on the results page.");
+            return;
+        }
+
+        // 3. catalog data; the clicked game must have a profile
+        Map<Integer, GameProfile> gProfiles = gameCatalog.getAllGameProfiles();
+        Map<Integer, Game> games = gameCatalog.getAllGames();
+        GameProfile targetProfile = gProfiles.get(appId);
+        Game targetGame = games.get(appId);
+        if (targetProfile == null || targetGame == null) {
+            renderPathMessage(ctx, "We can't build a path to this game.");
+            return;
+        }
+
+        // 4. both ends of the path
+        int start = pathFinder.topCluster(usrProfile);
+        int target = pathFinder.topCluster(targetProfile.getClusters());
+
+        // 5. the route through the clusters (only each cluster's strongest links)
+        Map<Integer, Map<Integer, Double>> overlap = pathFinder.clusterOverlap(gProfiles);
+        Map<Integer, Map<Integer, Double>> strongLinks = pathFinder.keepStrongest(overlap, PATH_NEIGHBORS);
+        List<Integer> route = pathFinder.shortestRoute(strongLinks, start, target);
+        if (route == null) {
+            renderPathMessage(ctx, "No path found to " + targetGame.getName() + ".");
+            return;
+        }
+
+        // 6. one bridge game per step
+        List<Integer> bridges = pathFinder.pickBridgeGames(route, gProfiles, ownedAppIds, appId);
+
+        // 7. turn ids into what the page shows
+        List<PathStep> steps = new ArrayList<>();
+        for (int i = 0; i < bridges.size(); i++) {
+            String from = ClusterNames.nameOf(route.get(i));
+            String to = ClusterNames.nameOf(route.get(i + 1));
+            Integer bridgeId = bridges.get(i);
+
+            if (bridgeId == null) {
+                steps.add(new PathStep(from, null,
+                        "No game you don't own mixes " + from + " and " + to + "."));
+            } else {
+                steps.add(new PathStep(from, games.get(bridgeId),
+                        "Mixes " + from + " and " + to + "."));
+            }
+        }
+        String targetCluster = ClusterNames.nameOf(target);
+        steps.add(new PathStep(targetCluster, targetGame, "Your destination."));
+
+        // 8. render
+        Map<String, Object> model = new HashMap<>();
+        model.put("steps", steps);
+        model.put("targetName", targetGame.getName());
+        if (route.size() == 1) {
+            model.put("message", targetGame.getName() + " is already in your favorite area, "
+                    + targetCluster + ". Play it directly!");
+        }
+        ctx.render("path", model);
+    }
+
+    private void renderPathMessage(Context ctx, String message) {
+        ctx.render("path", Map.of("steps", List.of(), "message", message));
     }
 
     public void ShowSteamLogin(Context ctx) {

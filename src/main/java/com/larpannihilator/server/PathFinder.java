@@ -129,4 +129,39 @@ public class PathFinder {
         }
         return bridges;
     }
+
+    public int topCluster(Map<Integer, Double> shares) {
+        int top = -1;
+        double best = -1.0;
+
+        for (var entry : shares.entrySet()) {
+            if (entry.getValue() > best) {
+                best = entry.getValue();
+                top = entry.getKey();
+            }
+        }
+        return top;
+    }
+
+    public Map<Integer, Map<Integer, Double>> keepStrongest(Map<Integer, Map<Integer, Double>> overlap, int k) {
+        Map<Integer, Map<Integer, Double>> strongest = new HashMap<>();
+
+        for (var entry : overlap.entrySet()) {
+            int cluster = entry.getKey();
+
+            // this cluster's links, strongest first
+            List<Map.Entry<Integer, Double>> links = new ArrayList<>(entry.getValue().entrySet());
+            links.sort(Map.Entry.<Integer, Double>comparingByValue().reversed());
+
+            // keep its top k links, in both directions so the graph stays two-way
+            for (int i = 0; i < Math.min(k, links.size()); i++) {
+                int neighbor = links.get(i).getKey();
+                double ov = links.get(i).getValue();
+
+                strongest.computeIfAbsent(cluster, c -> new HashMap<>()).put(neighbor, ov);
+                strongest.computeIfAbsent(neighbor, c -> new HashMap<>()).put(cluster, ov);
+            }
+        }
+        return strongest;
+    }
 }

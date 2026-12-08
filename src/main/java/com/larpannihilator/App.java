@@ -6,6 +6,7 @@ import com.larpannihilator.dataaccess.GameCatalogDAO;
 import com.larpannihilator.dataaccess.QuestionDAO;
 import com.larpannihilator.dataaccess.SteamHandler;
 import com.larpannihilator.server.GenreAnalyzer;
+import com.larpannihilator.server.PathFinder;
 import com.larpannihilator.server.Recommender;
 import com.larpannihilator.server.ServiceDispatcher;
 import io.github.cdimascio.dotenv.Dotenv;
@@ -34,7 +35,8 @@ public class App{
         GenreAnalyzer gAnalyzer = new GenreAnalyzer();
         Recommender recommender = new Recommender();
         IQuestionBank questionBank = new QuestionDAO();
-        var sd = new ServiceDispatcher(gCatalog, sHandler, gAnalyzer, recommender, questionBank);
+        PathFinder pathFinder = new PathFinder();
+        var sd = new ServiceDispatcher(gCatalog, sHandler, gAnalyzer, recommender, questionBank, pathFinder);
 
         //creating the "kitchen"/server with configuration settings for when localhost calls it
         var app = Javalin.create(config -> {

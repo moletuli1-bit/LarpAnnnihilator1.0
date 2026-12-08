@@ -5,7 +5,8 @@
   Data this page uses:
     games         List of Game objects, ALREADY SORTED from least likely to most
                   likely to be played. Each Game needs:
-                    getAppId()         int or String   Steam App ID (used for the store link)
+                    getAppId()         int or String   Steam App ID (used for the store link
+                                                       and the path link /path?appId=N)
                     getName()          String          game title
                     getMatchPercent()  int 0-100       how likely the user is to play it
                     getTags()          List of String  (optional) a few of the game's tags
@@ -40,7 +41,6 @@
         <a href="/">Home</a>
         <a href="/quiz">Quiz</a>
         <a href="/results" class="active">Results</a>
-        <a href="/path">Path</a>
     </nav>
 </header>
 
@@ -99,6 +99,9 @@
                 <a class="button button-small"
                    th:href="${'https://store.steampowered.com/app/' + game.appId}"
                    target="_blank" rel="noopener">View on Steam</a>
+                <!-- Path to this game (GET /path?appId=N, handled by ServiceDispatcher.showPath) -->
+                <a class="button button-small button-quiet"
+                   th:href="@{/path(appId=${game.appId})}">Show me a path</a>
             </div>
         </li>
     </ol>
@@ -127,8 +130,8 @@
     </nav>
 
     <p class="next-step" th:if="${message == null and games != null and !games.isEmpty()}">
-        Not sure where to start? <a href="/path">See a suggested path</a> that eases you
-        from your comfort zone toward the top of this list.
+        Not sure where to start? Click <strong>Show me a path</strong> on any game to see
+        a few steps that ease you from your comfort zone toward it.
     </p>
 
 </main>

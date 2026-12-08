@@ -225,4 +225,51 @@ class PathFinderTest {
         assertEquals(1, bridges.size());
         assertNull(bridges.get(0));
     }
+
+    // ---------- keepStrongest ----------
+    @Test
+    void strongestDropsWeakLinkOnBothSides() {
+        PathFinder finder = new PathFinder();
+        Map<Integer, Map<Integer, Double>> graph = new HashMap<>();
+        link(graph, 1, 2, 5.0);
+        link(graph, 1, 3, 4.0);
+        link(graph, 1, 4, 1.0);   // weakest for 1, and 4 has two stronger links
+        link(graph, 4, 2, 6.0);
+        link(graph, 4, 3, 7.0);
+
+        Map<Integer, Map<Integer, Double>> kept = finder.keepStrongest(graph, 2);
+
+        assertTrue(kept.get(1).containsKey(2));
+        assertTrue(kept.get(1).containsKey(3));
+        assertFalse(kept.get(1).containsKey(4));
+        assertFalse(kept.get(4).containsKey(1));
+    }
+
+    @Test
+    void strongestKeepsLinkIfEitherSideWantsIt() {
+        PathFinder finder = new PathFinder();
+        Map<Integer, Map<Integer, Double>> graph = new HashMap<>();
+        link(graph, 1, 2, 1.0);   // not in 1's top 2, but it's 2's only link
+        link(graph, 1, 3, 5.0);
+        link(graph, 1, 4, 6.0);
+
+        Map<Integer, Map<Integer, Double>> kept = finder.keepStrongest(graph, 2);
+
+        assertTrue(kept.get(1).containsKey(2));
+        assertEquals(1.0, kept.get(2).get(1), DELTA);
+    }
+
+    @Test
+    void strongestMakesRouteTakeDetour() {
+        PathFinder finder = new PathFinder();
+        Map<Integer, Map<Integer, Double>> graph = new HashMap<>();
+        link(graph, 1, 2, 5.0);
+        link(graph, 2, 3, 6.0);
+        link(graph, 1, 3, 4.0);   // direct: 1/4 = 0.25, cheaper than 1/5 + 1/6 = 0.37
+
+        assertEquals(List.of(1, 3), finder.shortestRoute(graph, 1, 3));
+
+        Map<Integer, Map<Integer, Double>> kept = finder.keepStrongest(graph, 1);
+        assertEquals(List.of(1, 2, 3), finder.shortestRoute(kept, 1, 3));
+    }
 }
