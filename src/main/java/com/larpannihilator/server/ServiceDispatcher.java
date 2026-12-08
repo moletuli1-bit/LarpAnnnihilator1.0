@@ -19,8 +19,8 @@ public class ServiceDispatcher {
     private final IQuestionBank questionBank;
     private final PathFinder pathFinder;
 
-    private static final int PAGE_SIZE = 20;
-    private static final int PATH_NEIGHBORS = 10;   // links kept per cluster; smaller = longer paths
+    private static final int PAGE_SIZE = 20;   // links kept per cluster; smaller = longer paths
+    private static final int PATH_STEPS = 4;   // stepping-stone games before the destination
 
     public ServiceDispatcher(IGameCatalog gameCatalog, SteamHandler steamHandler, GenreAnalyzer genreAnalyzer,
                              Recommender recommender, IQuestionBank questions, PathFinder pathFinder) {
@@ -163,58 +163,43 @@ public class ServiceDispatcher {
             return;
         }
 
-        // 3. catalog data; the clicked game must have a profile
-        Map<Integer, GameProfile> gProfiles = gameCatalog.getAllGameProfiles();
+        // 3. catalog data; the clicked game must have a tag profile
+        Map<Integer, GameProfile> tagProfiles = gameCatalog.getAllTagProfiles();
         Map<Integer, Game> games = gameCatalog.getAllGames();
-        GameProfile targetProfile = gProfiles.get(appId);
+        GameProfile targetProfile = tagProfiles.get(appId);
         Game targetGame = games.get(appId);
         if (targetProfile == null || targetGame == null) {
             renderPathMessage(ctx, "We can't build a path to this game.");
             return;
         }
 
-        // 4. both ends of the path
-        int start = pathFinder.topCluster(usrProfile);
-        int target = pathFinder.topCluster(targetProfile.getClusters());
-
-        // 5. the route through the clusters (only each cluster's strongest links)
-        Map<Integer, Map<Integer, Double>> overlap = pathFinder.clusterOverlap(gProfiles);
-        Map<Integer, Map<Integer, Double>> strongLinks = pathFinder.keepStrongest(overlap, PATH_NEIGHBORS);
-        List<Integer> route = pathFinder.shortestRoute(strongLinks, start, target);
-        if (route == null) {
-            renderPathMessage(ctx, "No path found to " + targetGame.getName() + ".");
+        // 4. the player's taste in tags (same averaging as the cluster taste)
+        Map<Integer, Double> usrTags = genreAnalyzer.calculateGenreTaste(ownedAppIds, tagProfiles);
+        if (usrTags == null) {
+            renderPathMessage(ctx, "We couldn't work out your taste from your games.");
             return;
         }
 
-        // 6. one bridge game per step
-        List<Integer> bridges = pathFinder.pickBridgeGames(route, gProfiles, ownedAppIds, appId);
+        // 5. stepping stones from the player's taste toward the target
+        Map<Integer, Double> targetTags = targetProfile.getClusters();
+        List<Integer> stones = pathFinder.stepStones(usrTags, targetTags, tagProfiles,
+                ownedAppIds, appId, PATH_STEPS);
 
-        // 7. turn ids into what the page shows
+        // 6. turn ids into what the page shows
         List<PathStep> steps = new ArrayList<>();
-        for (int i = 0; i < bridges.size(); i++) {
-            String from = ClusterNames.nameOf(route.get(i));
-            String to = ClusterNames.nameOf(route.get(i + 1));
-            Integer bridgeId = bridges.get(i);
-
-            if (bridgeId == null) {
-                steps.add(new PathStep(from, null,
-                        "No game you don't own mixes " + from + " and " + to + "."));
-            } else {
-                steps.add(new PathStep(from, games.get(bridgeId),
-                        "Mixes " + from + " and " + to + "."));
-            }
+        for (int i = 0; i < stones.size(); i++) {
+            int stoneId = stones.get(i);
+            double likeTarget = pathFinder.cosine(tagProfiles.get(stoneId).getClusters(), targetTags);
+            int percent = (int) Math.round(likeTarget * 100);
+            steps.add(new PathStep(games.get(stoneId),
+                    percent + "% like " + targetGame.getName(), percent));
         }
-        String targetCluster = ClusterNames.nameOf(target);
-        steps.add(new PathStep(targetCluster, targetGame, "Your destination."));
+        steps.add(new PathStep(targetGame, "Your destination.", 100));
 
-        // 8. render
+        // 7. render
         Map<String, Object> model = new HashMap<>();
         model.put("steps", steps);
         model.put("targetName", targetGame.getName());
-        if (route.size() == 1) {
-            model.put("message", targetGame.getName() + " is already in your favorite area, "
-                    + targetCluster + ". Play it directly!");
-        }
         ctx.render("path", model);
     }
 

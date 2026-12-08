@@ -5,163 +5,90 @@ import com.larpannihilator.model.GameProfile;
 import java.util.*;
 
 public class PathFinder {
-    public Map<Integer, Map<Integer, Double>> clusterOverlap(Map<Integer, GameProfile> gProfiles) {
-        Map<Integer, Map<Integer, Double>> clusterOverlaps = new HashMap<>();
 
-        for(var entry : gProfiles.entrySet()){
-            GameProfile gameProfile = entry.getValue();
+    // how far a stepping stone's similarity to the target may be from its goal (0.10 = ±10%)
+    private static final double BAND = 0.10;
 
-            for(var cluster : gameProfile.getClusters().entrySet()) {
-                for(var pairedCluster : gameProfile.getClusters().entrySet()){
-                    if(cluster.equals(pairedCluster)){continue;}
+    public List<Integer> stepStones(Map<Integer, Double> usrTags, Map<Integer, Double> targetTags,
+                                    Map<Integer, GameProfile> tagProfiles, List<Integer> ownedApps,
+                                    int targetAppId, int steps) {
+        List<Integer> path = new ArrayList<>();
 
-                    //only take the smallest connection between two clusters in a game since we are looking for
-                    //connectivity
-                    double overlap = Math.min(cluster.getValue(), pairedCluster.getValue());
-
-                    //add pair's overlap in this game to the total overlap
-                    clusterOverlaps.computeIfAbsent(cluster.getKey(),
-                            k -> new HashMap<>()).merge(pairedCluster.getKey(), overlap, Double::sum);
-                }
-            }
-        }
-        return clusterOverlaps;
-    }
-
-    public List<Integer> shortestRoute(Map<Integer, Map<Integer, Double>> overlap, int start, int target) {
-        // ---------- Piece 1: setup ----------
-        if (start == target) {
-            return List.of(start);
-        }
-
-        Map<Integer, Double> dist = new HashMap<>();   // best known distance from start
-        Map<Integer, Integer> prev = new HashMap<>();  // cluster we arrived from on that best route
-        Set<Integer> visited = new HashSet<>();        // clusters whose distance is final
-        dist.put(start, 0.0);
-
-        while (true) {
-            // ---------- Piece 2: pick the closest cluster not yet finished ----------
-            int current = -1;
-            double best = Double.POSITIVE_INFINITY;
-            for (Map.Entry<Integer, Double> entry : dist.entrySet()) {
-                int cluster = entry.getKey();
-                double d = entry.getValue();
-                if (!visited.contains(cluster) && d < best) {
-                    best = d;
-                    current = cluster;
-                }
-            }
-
-            if (current == -1) {
-                return null;   // nothing reachable is left and we never reached the target
-            }
-
-            visited.add(current);
-            if (current == target) {
-                break;         // the target's distance is now final
-            }
-
-            // ---------- Piece 3: update the neighbors ----------
-            Map<Integer, Double> neighbors = overlap.getOrDefault(current, Map.of());
-            for (Map.Entry<Integer, Double> road : neighbors.entrySet()) {
-                int next = road.getKey();
-                double ov = road.getValue();
-                if (visited.contains(next) || ov <= 0) {
-                    continue;
-                }
-                double newDist = best + 1.0 / ov;
-                if (newDist < dist.getOrDefault(next, Double.POSITIVE_INFINITY)) {
-                    dist.put(next, newDist);
-                    prev.put(next, current);
-                }
-            }
-        }
-
-        // ---------- Piece 4: rebuild the route ----------
-        List<Integer> route = new ArrayList<>();
-        int step = target;
-        while (step != start) {
-            route.add(step);
-            step = prev.get(step);
-        }
-        route.add(start);
-        Collections.reverse(route);
-        return route;
-    }
-
-    public List<Integer> pickBridgeGames(List<Integer> route, Map<Integer, GameProfile> gProfiles,
-                                         List<Integer> ownedApps, int targetAppId) {
-        List<Integer> bridges = new ArrayList<>();
-
-        // games that can't be a bridge: the player's own games and the game the path leads to
+        // games that can't be a stepping stone: the player's own and the destination
         Set<Integer> skip = new HashSet<>(ownedApps);
         skip.add(targetAppId);
 
-        for (int i = 0; i < route.size() - 1; i++) {
-            int from = route.get(i);
-            int to = route.get(i + 1);
+        // how like the target each game is; the same for every step, so work it out once
+        Map<Integer, Double> likeTarget = new HashMap<>();
+        for (var entry : tagProfiles.entrySet()) {
+            likeTarget.put(entry.getKey(), cosine(targetTags, entry.getValue().getClusters()));
+        }
 
-            int bestGame = -1;
-            double bestMix = 0.0;
+        for (int i = 1; i <= steps; i++) {
+            // this step's goal: with 4 steps -> 0.2, 0.4, 0.6, 0.8 like the target
+            double toTarget = (double) i / (steps + 1);
 
-            for (var entry : gProfiles.entrySet()) {
+            // blend the player's taste and the target's tags
+            Map<Integer, Double> blend = new HashMap<>();
+            for (var tag : usrTags.entrySet()) {
+                blend.merge(tag.getKey(), tag.getValue() * (1 - toTarget), Double::sum);
+            }
+            for (var tag : targetTags.entrySet()) {
+                blend.merge(tag.getKey(), tag.getValue() * toTarget, Double::sum);
+            }
+
+            int bestInBand = -1;            // closest to the blend among games near the goal
+            double bestBlendSim = -1.0;
+            int closestToGoal = -1;         // fallback: the game nearest the goal
+            double closestGap = Double.POSITIVE_INFINITY;
+
+            for (var entry : tagProfiles.entrySet()) {
                 int appId = entry.getKey();
                 if (skip.contains(appId)) {
                     continue;
                 }
 
-                GameProfile gameProfile = entry.getValue();
-                // same measure as clusterOverlap: how much this game really mixes both clusters
-                double mix = Math.min(gameProfile.getClusterShare(from), gameProfile.getClusterShare(to));
+                double gap = Math.abs(likeTarget.get(appId) - toTarget);
 
-                if (mix > bestMix) {
-                    bestMix = mix;
-                    bestGame = appId;
+                if (gap <= BAND) {
+                    double sim = cosine(blend, entry.getValue().getClusters());
+                    if (sim > bestBlendSim) {
+                        bestBlendSim = sim;
+                        bestInBand = appId;
+                    }
+                }
+                if (gap < closestGap) {
+                    closestGap = gap;
+                    closestToGoal = appId;
                 }
             }
 
-            if (bestGame == -1) {
-                bridges.add(null);          // no unused game mixes these two clusters
-            } else {
-                bridges.add(bestGame);
-                skip.add(bestGame);         // don't reuse this game for a later step
+            int pick = (bestInBand != -1) ? bestInBand : closestToGoal;
+            if (pick == -1) {
+                break;              // no games left to use
             }
+            path.add(pick);
+            skip.add(pick);         // each game only once per path
         }
-        return bridges;
+        return path;
     }
 
-    public int topCluster(Map<Integer, Double> shares) {
-        int top = -1;
-        double best = -1.0;
+    public double cosine(Map<Integer, Double> a, Map<Integer, Double> b) {
+        double dot = 0.0;
+        double lenA = 0.0;
+        double lenB = 0.0;
 
-        for (var entry : shares.entrySet()) {
-            if (entry.getValue() > best) {
-                best = entry.getValue();
-                top = entry.getKey();
-            }
+        for (var entry : b.entrySet()) {
+            dot += entry.getValue() * a.getOrDefault(entry.getKey(), 0.0);
+            lenB += entry.getValue() * entry.getValue();
         }
-        return top;
-    }
-
-    public Map<Integer, Map<Integer, Double>> keepStrongest(Map<Integer, Map<Integer, Double>> overlap, int k) {
-        Map<Integer, Map<Integer, Double>> strongest = new HashMap<>();
-
-        for (var entry : overlap.entrySet()) {
-            int cluster = entry.getKey();
-
-            // this cluster's links, strongest first
-            List<Map.Entry<Integer, Double>> links = new ArrayList<>(entry.getValue().entrySet());
-            links.sort(Map.Entry.<Integer, Double>comparingByValue().reversed());
-
-            // keep its top k links, in both directions so the graph stays two-way
-            for (int i = 0; i < Math.min(k, links.size()); i++) {
-                int neighbor = links.get(i).getKey();
-                double ov = links.get(i).getValue();
-
-                strongest.computeIfAbsent(cluster, c -> new HashMap<>()).put(neighbor, ov);
-                strongest.computeIfAbsent(neighbor, c -> new HashMap<>()).put(cluster, ov);
-            }
+        for (double value : a.values()) {
+            lenA += value * value;
         }
-        return strongest;
+
+        if (lenA == 0 || lenB == 0) {
+            return 0.0;
+        }
+        return dot / (Math.sqrt(lenA) * Math.sqrt(lenB));
     }
 }

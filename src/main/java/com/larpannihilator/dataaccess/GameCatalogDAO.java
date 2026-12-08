@@ -142,4 +142,48 @@ public class GameCatalogDAO implements IGameCatalog {
         }
         return gameProfiles;
     }
+
+    @Override
+    public Map<Integer, GameProfile> getAllTagProfiles() {
+        // only tags that take part in clustering: same exclusions and minimum game count as the script
+        String sql = "SELECT app_id, tag_id, votes FROM game_tags "
+                + "WHERE tag_id IN (SELECT tag_id FROM cluster_tags)";
+
+        Map<Integer, Map<Integer, Double>> votesByGame = new HashMap<>();
+
+        try (Connection conn = laDB.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                int appId = rs.getInt("app_id");
+                int tagId = rs.getInt("tag_id");
+                double votes = rs.getInt("votes");
+                votesByGame.computeIfAbsent(appId, k -> new HashMap<>()).put(tagId, votes);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not load tag profiles", e);
+        }
+
+        // turn raw votes into shares that add up to 1 per game
+        Map<Integer, GameProfile> profiles = new HashMap<>();
+        for (var entry : votesByGame.entrySet()) {
+            Map<Integer, Double> tagVotes = entry.getValue();
+
+            double total = 0.0;
+            for (double votes : tagVotes.values()) {
+                total += votes;
+            }
+            if (total <= 0) {
+                continue;
+            }
+
+            Map<Integer, Double> shares = new HashMap<>();
+            for (var tag : tagVotes.entrySet()) {
+                shares.put(tag.getKey(), tag.getValue() / total);
+            }
+            profiles.put(entry.getKey(), new GameProfile(entry.getKey(), shares));
+        }
+        return profiles;
+    }
 }

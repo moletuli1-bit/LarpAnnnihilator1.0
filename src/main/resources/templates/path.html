@@ -1,18 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <!--/*
-  PathPage (Shortest Path). Route: GET /path
-  A suggested order of games, starting close to what the user already likes and
-  stepping out toward the least familiar kinds of game.
-  Data this page uses:
-    steps     List of PathStep objects, in order (first step = closest to the user's
-              taste). Each PathStep needs:
-                getClusterName()  String   the tag cluster this step belongs to
-                getGame()         Game     the game to try (same Game class as the
-                                           results page: getAppId(), getName())
-                getReason()       String   (optional) one line on why this step comes next
-    message   String (optional)   shown instead of the path, e.g.
-              "We couldn't build a path yet."
+  PathPage. Route: GET /path?appId=N
+  Model:
+  - steps: List<PathStep> (getGame -> Game (getAppId, getName), getReason, getPercent 0-100);
+           stepping-stone games in order, the destination last
+  - targetName: optional, name of the clicked game
+  - message: optional
+  Styles: "Path page" section at the end of styles.css.
 */-->
 <head>
     <meta charset="UTF-8">
@@ -28,46 +23,47 @@
         <a href="/">Home</a>
         <a href="/quiz">Quiz</a>
         <a href="/results">Results</a>
-        <a href="/path" class="active">Path</a>
     </nav>
 </header>
 
 <main class="container">
 
-    <h1>Your path outward</h1>
-    <p class="lead">
-        A step-by-step route from games like the ones you play toward the ones
-        you'd never pick. Try them in order.
+    <h1 th:text="${targetName != null} ? 'Your path to ' + ${targetName} : 'Your path'">Your path</h1>
+    <p class="lead" th:if="${targetName != null}">
+        Start at the top. Each game is a little closer to
+        <strong th:text="${targetName}">the destination</strong>.
     </p>
 
-    <p class="notice" th:if="${message != null}" th:text="${message}">
-        We couldn't build a path yet.
-    </p>
+    <!-- Message instead of a path (not logged in, no game chosen, ...) -->
+    <p class="notice" th:if="${message != null}" th:text="${message}">Message</p>
 
-    <p class="notice" th:if="${message == null and (steps == null or steps.isEmpty())}">
-        No path yet. <a href="/">Sign in with Steam</a> or
-        <a href="/quiz">take the quiz</a> first.
-    </p>
+    <ol class="path" th:unless="${#lists.isEmpty(steps)}">
+        <li class="path-step" th:each="step, stat : ${steps}"
+            th:classappend="${stat.last} ? 'path-destination'">
 
-    <ol class="path" th:if="${message == null and steps != null and !steps.isEmpty()}">
-        <li class="path-step" th:each="step, stat : ${steps}">
-            <span class="step-marker" th:text="${stat.count}">1</span>
-            <div class="card step-body">
-                <p class="step-cluster" th:text="${step.clusterName}">Cluster name</p>
-                <h2 class="game-name" th:text="${step.game.name}">Game name</h2>
-                <p class="small muted" th:if="${step.reason != null}" th:text="${step.reason}">
-                    Why this step comes next.
-                </p>
-                <a class="button button-small"
+            <!-- Numbered circle on the line; a star for the destination -->
+            <span class="path-marker" th:text="${stat.last} ? '★' : ${stat.count}">1</span>
+
+            <div class="card path-card">
+                <span class="path-label" th:text="${stat.last} ? 'Destination' : 'Step ' + ${stat.count}">Step 1</span>
+                <h2 class="path-game" th:if="${step.game != null}" th:text="${step.game.name}">Game name</h2>
+
+                <!-- How similar this game is to the destination (not shown on the destination itself) -->
+                <div class="path-meter" th:unless="${stat.last}"
+                     role="img" th:attr="aria-label=${step.percent} + '% like the destination'">
+                    <div class="path-meter-fill" th:style="'width: ' + ${step.percent} + '%'"></div>
+                </div>
+
+                <p class="path-reason small muted" th:text="${step.reason}">41% like the destination</p>
+
+                <a class="button button-small" th:if="${step.game != null}"
                    th:href="${'https://store.steampowered.com/app/' + step.game.appId}"
                    target="_blank" rel="noopener">View on Steam</a>
             </div>
         </li>
     </ol>
 
-    <p class="next-step">
-        <a href="/results">Back to all recommendations</a>
-    </p>
+    <p><a class="button button-small button-quiet" href="/results">&larr; Back to your recommendations</a></p>
 
 </main>
 

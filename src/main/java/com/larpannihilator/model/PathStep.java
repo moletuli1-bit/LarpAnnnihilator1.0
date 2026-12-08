@@ -1,17 +1,17 @@
 package com.larpannihilator.model;
 
 public class PathStep {
-    private final String clusterName;
-    private final Game game;      // null when no bridge game was found
+    private final Game game;
     private final String reason;
+    private final int percent;   // how similar this game is to the destination, 0-100
 
-    public PathStep(String clusterName, Game game, String reason) {
-        this.clusterName = clusterName;
+    public PathStep(Game game, String reason, int percent) {
         this.game = game;
         this.reason = reason;
+        this.percent = percent;
     }
 
-    public String getClusterName() { return clusterName; }
     public Game getGame() { return game; }
     public String getReason() { return reason; }
+    public int getPercent() { return percent; }
 }
