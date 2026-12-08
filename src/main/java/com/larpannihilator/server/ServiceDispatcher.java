@@ -37,10 +37,10 @@ public class ServiceDispatcher {
     public void showAccount(Context ctx) {
         ctx.render("account", Map.of());
     }
+
     public void showQuiz(Context ctx) {
         ctx.render("quiz", Map.of("questions", questionBank.getQuestions()));
     }
-
     public void handleQuiz(Context ctx) {
         List<String> ticked = ctx.formParams("games");
 
@@ -70,12 +70,12 @@ public class ServiceDispatcher {
         ctx.sessionAttribute("usrProfile", usrProfile);
         ctx.redirect("/results");
     }
-
     private void renderQuizWithError(Context ctx, String error) {
         ctx.render("quiz", Map.of(
                 "questions", questionBank.getQuestions(),
                 "error", error));
     }
+
     public void showResults(Context ctx) {
         List<Integer> ownedAppIds = ctx.sessionAttribute("ownedAppIds");
         Map<Integer, Double> userProfile = ctx.sessionAttribute("usrProfile");
@@ -145,6 +145,7 @@ public class ServiceDispatcher {
 
         ctx.render("results", model);
     }
+
     public void showPath(Context ctx) {
         ctx.render("path", Map.of());
     }

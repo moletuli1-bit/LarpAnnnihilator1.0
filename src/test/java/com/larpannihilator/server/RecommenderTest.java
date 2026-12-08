@@ -56,7 +56,7 @@ class RecommenderTest {
 
     @Test
     void exactMatchScores100() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games, Map.of());
 
         GameScore score = findScore(result, 10);
         assertNotNull(score);
@@ -65,7 +65,7 @@ class RecommenderTest {
 
     @Test
     void noOverlapScores0() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games, Map.of());
 
         GameScore score = findScore(result, 30);
         assertNotNull(score);
@@ -74,7 +74,7 @@ class RecommenderTest {
 
     @Test
     void partialMatchScores83() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games, Map.of());
 
         // cosine = 0.6 / (sqrt(0.52) * 1.0) = 0.832 -> 83
         GameScore score = findScore(result, 20);
@@ -84,7 +84,7 @@ class RecommenderTest {
 
     @Test
     void ownedGamesAreSkipped() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(10), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(10), games, Map.of());
 
         assertNull(findScore(result, 10));
         assertEquals(2, result.size());   // only 20 and 30 left
@@ -92,7 +92,7 @@ class RecommenderTest {
 
     @Test
     void sortedLeastLikelyFirst() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games, Map.of());
 
         assertEquals(3, result.size());
         assertEquals(30, result.get(0).getAppId());   // 0%
@@ -102,7 +102,7 @@ class RecommenderTest {
 
     @Test
     void gameWithoutProfileIsSkipped() {
-        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games);
+        List<GameScore> result = recommender.rankGames(player, profiles, List.of(), games, Map.of());
 
         assertNull(findScore(result, 40));
     }
